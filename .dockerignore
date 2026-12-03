@@ -1,0 +1,10 @@
+.git
+.gitignore
+dev-hub/node_modules
+dev-hub/.next
+dev-hub/data
+dev-hub/.env
+dev-hub/.env.*
+*.log
+*.sqlite
+*.sqlite-*
