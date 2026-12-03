@@ -1,5 +1,13 @@
 .git
 .gitignore
+.pnpm-store
+**/node_modules
+**/.next
+**/data
+.env
+.env.*
+**/.env
+**/.env.*
 dev-hub/node_modules
 dev-hub/.next
 dev-hub/data

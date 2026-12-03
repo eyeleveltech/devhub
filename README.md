@@ -1,5 +1,7 @@
 # Dev Hub
 
+[![CI](https://github.com/eyeleveltech/devhub/actions/workflows/ci.yml/badge.svg)](https://github.com/eyeleveltech/devhub/actions/workflows/ci.yml)
+
 A local workspace for developer delivery: plan projects, organise milestones and deliverables, track tasks and review evidence, and connect work to its GitHub repository.
 
 Create a full plan in another Codex chat using the downloadable planning kit, validate its JSON, then import it into Dev Hub. Revisions preserve existing work and require review before changing an active plan. No AI key is required for plan imports.
@@ -47,7 +49,7 @@ pnpm test
 pnpm build
 ```
 
-The latest local verification passed 43 tests and the production build. Browser interaction checks remain unverified because the browser access host was unavailable.
+GitHub Actions checks TypeScript and tests, builds the production Docker image, and runs application smoke tests against an isolated container on every push and pull request to `main`. See the [CI guide](dev-hub/docs/CONTINUOUS-INTEGRATION.md) for details and local Docker commands.
 
 ## Local data
 
