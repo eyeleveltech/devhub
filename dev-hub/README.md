@@ -1,0 +1,112 @@
+# Dev Hub
+
+A working local alpha for project planning, milestone generation and developer delivery tracking. The application uses the graphite/porcelain system in the parent design manual. It starts with an empty workspace and stores real data in SQLite.
+
+## Run locally
+
+Requires Node 24+ and pnpm 11. The current development machine uses Node 26.
+
+```powershell
+cd "D:\01_INTERNAL\WEBSITE_AND_DEVELOPMENT\developers application\dev-hub"
+pnpm install
+pnpm build
+pnpm start
+```
+
+Open the Local URL printed by Next.js, normally http://127.0.0.1:3100. The server binds to loopback. Do not expose this alpha on the network; it intentionally has a single trusted local lead rather than staff authentication.
+
+For normal use, double-click `START-DEV-HUB.cmd` in the parent directory; it builds and runs the stable local server. Use `pnpm dev` when editing code and needing Fast Refresh. Tailwind source scanning is limited to `src` so generated files, documents and runtime output stay outside the style watcher.
+
+1. Open **Team & capacity** and add yourself as Lead, then the people available for project work. Enter actual hours/week allocated to projects.
+2. Open **Plan project > Upload Codex plan**. Download the planning format, give it to your other Codex chat and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
+3. Generate a draft. Without team capacity or a start date the plan remains undated.
+4. Inspect milestones and tasks; adjust estimates, titles and suggested owners. Review assumptions and the forecast. Approve the plan explicitly.
+5. Use **My Work** to start tasks, add evidence and submit for review. Accept tasks, then verify deliverable checks with an evidence URL and version. Sign off milestones once their required dependency milestones are signed off.
+
+## Selected stack
+
+- Next.js 16 App Router and React 19: one TypeScript codebase for interface and API.
+- Tailwind 4 and semantic CSS tokens: shared graphite/porcelain visual system.
+- Zod: request and generated-plan validation.
+- SQLite through Node's built-in driver: durable local storage, transactions, optimistic version checks and activity history.
+- Lucide: a single icon family.
+- Node's test runner + tsx: domain and storage tests.
+- Optional OpenAI structured planning; optional GitHub REST metadata refresh.
+
+The exact resolved versions are recorded in `pnpm-lock.yaml`. UI pages fetch from the storage module on the server; secrets stay out of browser code. PostgreSQL, staff login and per-project authorization are required before a shared deployment. SQLite-to-PostgreSQL is a deliberate data/schema migration, not just changing a URL.
+
+## Planning behavior
+
+### Import a plan from another Codex chat
+
+The downloadable Codex planning kit contains instructions, a schema, a valid fictional example and a standalone Node validator. A [readable format](docs/templates/CODEX-PLAN-FORMAT.md) is also available. The [import guide](docs/CODEX-PLAN-IMPORT.md) explains the workflow. Import accepts up to 500 KB of UTF-8 JSON, retains up to 200 detailed features (including future scope), and directly imports up to 20 milestones and 320 authored tasks. Requirements, user flows, evidence notes and per-platform work remain accessible in the project's Features tab. The importer does not call AI, analyse a repository or regenerate tasks. Existing capacity scheduling and draft approval still apply. Identical new-plan imports open the existing project; invalid files and previews leave storage unchanged. Use an imported project's Revisions tab to export plan/progress context, review changes and apply a revision to that same project. Active plans use explicit proposals and scope/risk acknowledgement. Existing task IDs, progress, owners and evidence are preserved; started/completed tasks cannot be rewritten or removed. Ready work may change, with removed work archived. Changes to acceptance invalidate affected sign-offs for fresh review. Run `pnpm prepare:kit` after changing the contract; dev/build run it automatically.
+
+### Manual planning
+
+The default **local planning engine** identifies common features or uses the explicit feature list, then creates real draft records for scope, design, development, integrated QA and release/handover. Each feature includes implementation, tests, review and acceptance checks. This is a rules-based starting method, not AI or repository analysis. Review its initial scope and effort ranges.
+
+Platforms are Website, Web application, Android, iOS and Backend / API. Shared backend features are implemented once. Android and iOS can share implementation or have separate native builds; both receive their own device QA. Each client feature linked to backend work includes an integration task. The brief tab records the feature mapping and launch plan.
+
+A joint release waits for all platform quality gates. A staged release deploys the shared API first, then clients in the selected order; the first client release does not depend on later client QA. Milestone sign-off follows explicit dependencies, rather than display order. External app store review time is not included in the task forecast. Existing saved plans remain readable and retain sequential sign-off when they lack dependency metadata. New metadata is stored in the existing JSON records without resetting the database. This version still supports one repository per project.
+
+The scheduler uses high estimates plus 15% contingency, role eligibility, actual available hours, weekdays, project holidays and other approved work. Dependencies start on a later working day than their predecessor finishes; this conservative day-level rule is not an optimal time-of-day solver. Explicit owner edits stay locked. Drafts do not reserve capacity; approval recalculates against active commitments. Existing overdue work blocks new approval until reviewed.
+
+Draft scope and scheduling can be edited. Imported plans support reviewed revisions with stable external IDs and archived history. Direct active-scope edits remain locked; use the Revisions tab. Automatic regeneration of active plans and revisions for manually generated projects remain later work. Capacity edits refresh drafts but preserve existing approved commitments. Accepted deliverables require every task done/unblocked, every check confirmed and a versioned evidence URL. Reopening accepted work clears affected acceptance/sign-off.
+
+## Optional integrations
+
+Copy `.env.example` to `.env.local` if you need integrations. Never commit keys or paste them into task descriptions. Restart after changing environment values.
+
+### AI planning
+
+Set `OPENAI_API_KEY` and an account-supported `OPENAI_MODEL`. Then explicitly select **AI planner** in the form. It sends only the entered title, brief, selected platforms, feature mapping, work type, mobile code-sharing choice and launch preferences to the OpenAI Responses API, with storage disabled. It does not send repository files or team personal data. Structured output is validated again for graph integrity, effort ranges, feature/platform coverage and release dependencies before saving a draft. Failures do not silently fall back to a different provider or overwrite a plan.
+
+No API key is required for the local planning engine. AI generation has not been live-tested without configured credentials. Current setup guidance: https://developers.openai.com/api/docs/quickstart and https://developers.openai.com/api/docs/guides/structured-outputs.
+
+### GitHub
+
+Add an HTTPS GitHub repository URL in a project. **Refresh GitHub** reads the repository's default branch and up to 30 open PRs. Public access is subject to GitHub rate limits. Private repos require a server-side `GITHUB_TOKEN` with the needed read access. Failures preserve previous data and show the error and last successful sync.
+
+No webhooks, source analysis, deploy ingestion, automated PR checks, automatic task linking or repository writes are enabled in this slice. GitHub activity never automatically accepts tasks or deliverables. Flowzen sign-in and business-record integration are not yet connected; no unverified Flowzen code was copied.
+
+## Storage and export
+
+Default database: `data/dev-hub.sqlite` (ignored by Git). `DEV_HUB_DATABASE_PATH` can select another local file. Do not delete the database to resolve an application error. Settings provides a JSON workspace export. Import/restore tooling remains a prerequisite before production use; the export is not a claim of tested disaster recovery.
+
+The application is a single-lead local alpha. Team member records control planning and assignment; they are not login identities. Do not put project credentials in notes. Local host/origin checks, validated inputs, parameterized SQL and record versions protect the local workflow; they do not replace deployment authentication.
+
+## Checks
+
+```powershell
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+`tests/http-smoke.mjs` exercises an explicitly marked, isolated test workspace. It refuses to run writes unless `/api/health` confirms `DEV_HUB_TEST_MODE=1`. Run it against a separate server with `DEV_HUB_DATABASE_PATH` pointing to a temporary test file; never enable test mode on your real workspace.
+
+The UI uses native dialogs, keyboard focus, pointer-only press feedback, gated hover effects and reduced-motion handling from `emil-design-eng`. Tokens are copied from the parent JSON by `scripts/sync-tokens.mjs` on dev/build. Browser rendering/interactions must still be checked through a supported browser surface when available.
+
+### Verification on 2 December 2026
+
+- Production build and TypeScript validation passed.
+- 23 domain tests passed, covering the original delivery workflow plus platform mapping, shared backend/mobile work, device QA, separate native effort, joint and staged release gates, widest supported scope, milestone graphs, dependency-based invalidation, provider validation and existing-record compatibility.
+- HTTP smoke passed against a separate temporary database: eight pages, multi-platform generation/persistence, input rejection, server-rendered React payloads, approval, task review, deliverable acceptance, milestone sign-off, JSON export, CSRF rejection and conflict rejection.
+- The browser access host was unavailable, so visual rendering and real browser interaction remain unverified.
+- AI generation and authenticated GitHub access have not been live-tested with user credentials. They remain optional configured integrations.
+
+You can also double-click `START-DEV-HUB.cmd` in the parent folder to start the development server. Verification servers are stopped after checks; run the launcher when you want to use the app.
+
+### Codex plan import verification on 3 December 2026
+
+- Production build and TypeScript checks passed.
+- 33 domain tests passed, including format/schema consistency, exact task preservation, future scope, per-platform work, more than 12 features, SQLite reopen/export, idempotent imports, invalid fields/references/dates, release dependencies and dedicated request limits.
+- Isolated HTTP smoke passed: eight pages, format downloads, read-only preview, imported-draft creation, repeat protection, source retention, server-rendered React payloads, export and same-origin enforcement, alongside the existing delivery workflow.
+- The browser access host was unavailable. Real browser upload, focus, mobile layout and visual interaction remain unverified. Verification used an isolated temporary database and the test server was stopped afterward.
+
+### Validator and revision verification on 3 December 2026
+
+- 42 domain/CLI tests passed, including same-project draft revisions, active proposal/approval, completed-work and evidence preservation, explicit owner/key/date retention, capacity/dependency checks, acceptance invalidation, archived removed work, stale versions/fingerprints, schedule-risk acknowledgement, legacy ID recovery, migration, and proposal/history persistence across reopen.
+- The standalone validator ran from a temporary folder without installed packages. The ZIP passed archive integrity and content checks.
+- Production build and TypeScript checks passed. Isolated HTTP smoke covered kit/validator downloads, current-plan/progress export, read-only revision previews, draft application, active proposals and approval, history/export, preserved project identity, stale-write rejection and CSRF checks, alongside the existing delivery workflow.
+- Browser preview was attempted again; the browser host remains unavailable, so visual interactions are unverified. Only isolated test data was used; the verification server was stopped.

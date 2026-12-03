@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev Hub · Design preview</title>
+<style id="design-tokens">
+/* Generated from design-tokens.json. Edit that source and regenerate. */
+:root {
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-heading: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-code: 'Cascadia Mono', Consolas, monospace;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-body: 14px;
+  --text-lead: 16px;
+  --text-section: 20px;
+  --text-page: 28px;
+  --leading-body: 1.5;
+  --leading-heading: 1.2;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-small: 4px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-dialog: 12px;
+  --control-height: 40px;
+  --control-compact: 32px;
+  --control-touch: 44px;
+  --row-height: 52px;
+  --sidebar-width: 224px;
+  --drawer-width: 420px;
+  --content-width: 1440px;
+  --measure: 68ch;
+  --motion-feedback: 120ms;
+  --motion-surface: 180ms;
+  --motion-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --layer-base: 0;
+  --layer-sticky: 10;
+  --layer-overlay: 20;
+  --layer-dialog: 30;
+  --bg: #F6F6F8;
+  --surface: #FFFFFF;
+  --surface-subtle: #F0F1F4;
+  --surface-raised: #FCFCFD;
+  --fg: #1A1C23;
+  --fg-secondary: #505461;
+  --fg-muted: #626875;
+  --border: #E1E3E8;
+  --border-strong: #8B909D;
+  --control-bg: #F5F6F8;
+  --control-border: #7B8190;
+  --accent: #232630;
+  --accent-hover: #353945;
+  --on-accent: #FFFFFF;
+  --accent-soft: #EBEDF2;
+  --focus: #3D5BB1;
+  --highlight: #E8EDF8;
+  --on-highlight: #364D79;
+  --success: #35624E;
+  --success-bg: #EDF4F0;
+  --warning: #805821;
+  --warning-bg: #F8F1E7;
+  --danger: #A2433D;
+  --danger-bg: #F9EFEE;
+  --info: #415C8A;
+  --info-bg: #EEF1F7;
+  --stale: #5E6470;
+  --stale-bg: #F0F1F4;
+  --draft: #58627A;
+  --draft-bg: #EFF1F5;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #121316;
+  --surface: #191A1E;
+  --surface-subtle: #202127;
+  --surface-raised: #25262D;
+  --fg: #F0F1F3;
+  --fg-secondary: #C0C2CB;
+  --fg-muted: #A0A4B0;
+  --border: #34363F;
+  --border-strong: #777D8B;
+  --control-bg: #15161A;
+  --control-border: #737886;
+  --accent: #EAEBEF;
+  --accent-hover: #FFFFFF;
+  --on-accent: #17181C;
+  --accent-soft: #282A32;
+  --focus: #A6BDF7;
+  --highlight: #2A3448;
+  --on-highlight: #C1D0EF;
+  --success: #A6C7B5;
+  --success-bg: #23332B;
+  --warning: #D9BF94;
+  --warning-bg: #362E23;
+  --danger: #E6A8A2;
+  --danger-bg: #3C2929;
+  --info: #ADC2E6;
+  --info-bg: #283246;
+  --stale: #BCC0CB;
+  --stale-bg: #292C34;
+  --draft: #B9C1D4;
+  --draft-bg: #2A2E39;
+  color-scheme: dark;
+}
+</style>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:var(--text-body)/var(--leading-body) var(--font-ui)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.65}a{color:var(--accent);text-underline-offset:3px}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:var(--focus-width) solid var(--focus);outline-offset:var(--focus-offset)}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--font-heading);font-weight:600;line-height:var(--leading-heading)}h1{font-size:var(--text-page);letter-spacing:-.035em}h2{font-size:var(--text-section)}h3{font-size:var(--text-lead)}small,.small{font-size:var(--text-small)}.muted{color:var(--fg-muted)}.secondary{color:var(--fg-secondary)}.mono{font-family:var(--font-code);font-size:var(--text-small)}.numbers{font-variant-numeric:tabular-nums}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}[hidden]{display:none!important}.preview-top{max-width:var(--content-width);margin:auto;padding:var(--space-6);display:flex;gap:var(--space-4);align-items:center;justify-content:space-between}.preview-top p{margin-top:var(--space-1)}.preview-actions{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}.btn{min-height:var(--control-height);padding:var(--space-2) var(--space-4);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--fg);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);text-decoration:none;transition:background-color var(--motion-feedback) var(--motion-ease)}.btn:hover:not(:disabled){background:var(--surface-subtle)}.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.btn.primary:hover:not(:disabled){background:var(--accent-hover)}.btn.quiet{background:transparent;border-color:transparent;color:var(--accent)}.btn.danger{color:var(--danger)}.shell{max-width:var(--content-width);margin:0 auto;border-block:1px solid var(--border);display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);min-height:720px}.sidebar{padding:var(--space-6) var(--space-4);border-right:1px solid var(--border);display:flex;flex-direction:column;gap:var(--space-6)}.wordmark{display:flex;align-items:center;gap:var(--space-3);font-size:var(--text-section);font-family:var(--font-heading);font-weight:600}.brandmark{display:inline-grid;place-items:center;width:36px;height:36px;background:var(--surface-subtle);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-control);font:500 var(--text-small) var(--font-code)}.workspace-label{color:var(--fg-secondary);font-size:var(--text-small);padding-left:var(--space-1);margin-top:var(--space-2)}.sidebar nav{display:grid;gap:var(--space-1)}.navitem{display:flex;align-items:center;gap:var(--space-3);width:100%;padding:var(--space-3);text-align:left;background:transparent;border:0;border-radius:var(--radius-control);color:var(--fg-secondary);min-height:44px}.navitem:hover{background:var(--surface-subtle)}.navitem[aria-current=page]{background:var(--accent-soft);color:var(--fg);font-weight:600}.nav-symbol{font-family:var(--font-code);font-size:var(--text-caption);color:var(--fg-muted);width:20px}.sidebar-foot{margin-top:auto;font-size:var(--text-caption);color:var(--fg-muted)}.workspace{min-width:0;background:var(--surface)}.context{padding:var(--space-4) var(--space-6);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:var(--space-4);font-size:var(--text-small);color:var(--fg-secondary)}.sample-label{color:var(--fg-muted);font-weight:500;letter-spacing:.06em;font-size:var(--text-caption)}.content{padding:var(--space-8);max-width:100%}.page-head{display:flex;justify-content:space-between;gap:var(--space-4);align-items:start;margin-bottom:var(--space-6)}.page-head p{margin-top:var(--space-2);max-width:var(--measure);color:var(--fg-secondary)}.eyebrow{font-size:var(--text-caption);font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted);margin-bottom:var(--space-2)}.stack{display:grid;gap:var(--space-4)}.stack-lg{display:grid;gap:var(--space-6)}.row{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.8fr);gap:var(--space-6);align-items:start}.field{display:grid;gap:var(--space-2);font-size:var(--text-small);font-weight:600}.field small{font-weight:400;color:var(--fg-muted)}input,textarea,select{max-width:100%;width:100%;padding:var(--space-3);background:var(--control-bg);border:1px solid var(--control-border);border-radius:var(--radius-control);color:var(--fg)}textarea{resize:vertical;line-height:var(--leading-body)}input,select{min-height:var(--control-height)}.help{font-size:var(--text-small);color:var(--fg-muted)}.note{padding:var(--space-3) var(--space-4);background:var(--surface-subtle);border-radius:var(--radius-control);color:var(--fg-secondary)}.note.warning{background:var(--surface-subtle);color:var(--fg-secondary);border-left:2px solid var(--warning)}.note.warning strong{color:var(--warning)}.note.draft{background:var(--surface-subtle);color:var(--fg-secondary);border-left:2px solid var(--draft)}.note.error{background:var(--danger-bg);color:var(--danger)}.badge{display:inline-flex;align-items:center;gap:6px;padding:3px var(--space-2);border:1px solid var(--border);border-radius:var(--radius-small);font-size:var(--text-caption);font-weight:500;white-space:normal;width:fit-content;background:var(--surface-subtle);color:var(--fg-secondary)}.badge::before{content:"";width:5px;height:5px;border-radius:50%;flex-shrink:0;background:var(--badge-mark,var(--fg-muted))}.badge.ok{--badge-mark:var(--success)}.badge.warn{--badge-mark:var(--warning)}.badge.bad{--badge-mark:var(--danger)}.badge.info{--badge-mark:var(--info)}.badge.draft{--badge-mark:var(--draft)}.badge.neutral{--badge-mark:var(--stale)}.badge.emphasis{background:var(--highlight);color:var(--on-highlight)}.panel{border:1px solid var(--border);border-radius:var(--radius-panel);padding:var(--space-6);min-width:0;background:var(--surface-raised)}.panel h3{margin-bottom:var(--space-3)}.milestones{list-style:none;margin:0;padding:0}.milestone{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:var(--space-3);padding:var(--space-4) 0;border-bottom:1px solid var(--border);align-items:start}.milestone:last-child{border-bottom:0;padding-bottom:0}.step{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--border);background:var(--surface-subtle);border-radius:var(--radius-small);font:var(--text-caption) var(--font-code);color:var(--fg-secondary)}.milestone h3{font-size:var(--text-body);margin-bottom:var(--space-1)}.milestone p{font-size:var(--text-small);color:var(--fg-secondary)}.milestone-meta{font-size:var(--text-caption);color:var(--fg-muted);margin-top:var(--space-2)}.section-head{display:flex;justify-content:space-between;gap:var(--space-4);align-items:center;margin-bottom:var(--space-3)}.delivery-list{display:grid}.delivery-row{display:grid;grid-template-columns:minmax(170px,1.25fr) minmax(160px,1fr) minmax(140px,.9fr) auto;gap:var(--space-4);padding:var(--space-5) 0;border-bottom:1px solid var(--border);align-items:start}.delivery-row p{margin-top:var(--space-1);color:var(--fg-secondary);font-size:var(--text-small)}.delivery-row .label{font-size:var(--text-caption);color:var(--fg-muted);display:block;margin-bottom:var(--space-1)}.title-link{border:0;background:transparent;padding:0;color:var(--fg);font:600 var(--text-body) var(--font-ui);text-align:left;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}.title-link:hover{text-decoration-color:var(--accent);color:var(--accent)}.trace{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);font-size:var(--text-small);color:var(--fg-secondary);padding:var(--space-4) 0}.trace span{padding:var(--space-1) var(--space-2);background:var(--surface-subtle);border-radius:var(--radius-small)}.trace .trace-active{background:var(--highlight);color:var(--on-highlight)}.trace i{font-style:normal;color:var(--fg-muted)}.checklist{list-style:none;margin:0;padding:0}.checklist li{border-bottom:1px solid var(--border);padding:var(--space-3) 0}.checklabel{display:flex;gap:var(--space-3);align-items:start;min-height:var(--control-height);cursor:pointer}.checklabel input{width:18px;min-height:18px;height:18px;margin:3px 0 0;accent-color:var(--accent);flex-shrink:0}.checklabel small{display:block;color:var(--fg-muted);margin-top:var(--space-1)}.evidence-row{display:flex;align-items:start;justify-content:space-between;gap:var(--space-4);padding:var(--space-3) 0;border-bottom:1px solid var(--border)}.evidence-row:last-child{border-bottom:0}.evidence-row small{display:block;margin-top:var(--space-1);color:var(--fg-muted)}.state-tools{margin-top:var(--space-5);padding-top:var(--space-4);border-top:1px solid var(--border)}.state-tools summary{color:var(--fg-muted);font-size:var(--text-small);cursor:pointer}.state-tools .row{margin-top:var(--space-3)}.catalogue{max-width:var(--content-width);margin:auto;padding:var(--space-8) var(--space-6) var(--space-12)}.catalogue h2{margin-bottom:var(--space-3)}.catalogue p{max-width:var(--measure);color:var(--fg-secondary)}.catalogue-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-8);margin-top:var(--space-6)}.catalogue h3{margin-bottom:var(--space-3)}.swatch{display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-3)}.swatch b{width:32px;height:32px;border-radius:var(--radius-small);border:1px solid var(--border);display:inline-block}.swatch small{display:block;color:var(--fg-muted)}.key{font-family:var(--font-code);font-size:var(--text-caption)}.footer{max-width:var(--content-width);margin:auto;padding:0 var(--space-6) var(--space-8);color:var(--fg-muted);font-size:var(--text-small)}dialog{padding:var(--space-6);width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 48px);overflow:auto;background:var(--surface-raised);color:var(--fg);border:1px solid var(--border-strong);border-radius:var(--radius-dialog)}dialog::backdrop{background:rgb(0 0 0 / .4)}dialog h2{margin-bottom:var(--space-4)}dialog p{margin-bottom:var(--space-4)}.dialog-head{display:flex;align-items:start;justify-content:space-between;gap:var(--space-4)}.skip{position:absolute;left:var(--space-4);top:-100px;z-index:var(--layer-dialog);background:var(--surface);padding:var(--space-3)}.skip:focus{top:var(--space-4)}.workspace p,.workspace h1,.workspace h2,.workspace h3,.workspace span,.workspace strong,.preview-top p{overflow-wrap:anywhere}
+@media(min-width:1441px){.shell{border-inline:1px solid var(--border)}}
+@media(max-width:1100px){.split{grid-template-columns:1fr}.delivery-row{grid-template-columns:1.2fr 1fr}.delivery-row .btn{justify-self:start}.content{padding:var(--space-6)}}
+@media(max-width:800px){.shell{grid-template-columns:1fr}.sidebar{border-right:0;border-bottom:1px solid var(--border);padding:var(--space-4);gap:var(--space-3)}.sidebar nav{display:flex;flex-wrap:wrap}.navitem{width:auto}.sidebar-foot,.workspace-label{display:none}.wordmark{font-size:var(--text-lead)}.brandmark{width:28px;height:28px}.context{padding:var(--space-3) var(--space-4)}.catalogue-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:639px){.preview-top{padding:var(--space-4);align-items:start;flex-direction:column}.content{padding:var(--space-5) var(--space-4)}.page-head{flex-direction:column}.delivery-row{grid-template-columns:1fr;gap:var(--space-3)}.milestone{grid-template-columns:28px minmax(0,1fr)}.milestone>.badge{grid-column:2}.catalogue{padding:var(--space-6) var(--space-4)}.catalogue-grid{grid-template-columns:1fr}.btn,.navitem,input,select{min-height:var(--control-touch)}textarea,input,select{font-size:var(--text-lead)}.trace{gap:var(--space-1)}.trace span{padding:var(--space-1)}.catalogue-grid{gap:var(--space-6)}.context{flex-wrap:wrap}.evidence-row{flex-wrap:wrap}.checklabel{min-height:var(--control-touch)}h1{font-size:24px}}
+@media(pointer:coarse){.btn,.navitem,input,select,.checklabel{min-height:var(--control-touch)}.checklabel input{min-height:18px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#working-area">Skip to working area</a>
+<header class="preview-top"><div><strong>Dev Hub · Design specimens</strong><p class="muted small">Graphite &amp; porcelain · Design manual v0.2 · Sample data · Local interactions only</p></div><div class="preview-actions"><a href="DESIGN.md">Read design manual</a><button class="btn" id="theme-toggle" type="button" aria-pressed="true">Use light theme</button></div></header>
+<div class="shell">
+<aside class="sidebar"><div><div class="wordmark"><span class="brandmark" aria-hidden="true">DH</span>Dev Hub</div><p class="workspace-label">Developer planning and delivery</p></div>
+<nav aria-label="Design specimen views"><button class="navitem" data-view="overview" type="button"><span class="nav-symbol" aria-hidden="true">01</span>Delivery overview</button><button class="navitem" data-view="planner" type="button" aria-current="page"><span class="nav-symbol" aria-hidden="true">02</span>Project planner</button><button class="navitem" data-view="review" type="button"><span class="nav-symbol" aria-hidden="true">03</span>Review &amp; QA</button></nav>
+<div class="sidebar-foot">The three specimens demonstrate the proposed visual system.<br><br>No projects are saved and no repository is connected.</div></aside>
+<main class="workspace" id="working-area">
+<div class="context"><span id="breadcrumb">Projects / Plan a project</span><span class="sample-label">DESIGN PREVIEW</span></div>
+
+<section class="content" id="view-planner" aria-labelledby="planner-title">
+<div class="page-head"><div><p class="eyebrow">Start with the outcome</p><h1 id="planner-title">What are we building?</h1><p>Describe the project. Review the proposed milestones before committing work to the team.</p></div><span class="badge draft">Draft planning</span></div>
+<div class="split"><div class="stack-lg"><label class="field">Project name<input id="project-name" value="Studio website" autocomplete="off"></label><label class="field">Project brief<textarea id="project-brief" rows="6">Build a company website with service pages, a contact form and a simple content editor. Visitors should be able to send an enquiry from their phone.</textarea><small>Include the users, required features and what a successful delivery looks like.</small></label><div class="note"><strong>Calendar dates come after capacity.</strong><br>Add the team's availability when known. You can review the milestone sequence first.</div><div class="row"><button class="btn primary" id="generate-sample" type="button">Show sample generated plan</button><span class="help">Preset example; no AI service is called.</span></div><div id="generation-message" aria-live="polite" class="help">Your brief remains editable while you inspect the sample draft.</div><details class="state-tools"><summary>Inspect generation states</summary><div class="row"><label class="field">Specimen state<select id="generation-state"><option value="ready">Draft ready</option><option value="working">Generating</option><option value="error">Generation failed</option></select></label></div><p class="help">These controls are for the design preview, not part of the application navigation.</p></details></div>
+<div class="panel" id="draft-panel"><div class="section-head"><h2>Proposed milestones</h2><span class="badge draft">Draft</span></div><p class="help" id="draft-context">Illustrative sequence for the sample brief. No calendar dates are committed.</p><ol class="milestones"><li class="milestone"><span class="step">1</span><div><h3>Scope and content agreed</h3><p>Page list, content needs and completion checks.</p><div class="milestone-meta">Before design begins</div></div><span class="badge neutral">2 deliverables</span></li><li class="milestone"><span class="step">2</span><div><h3>Design ready</h3><p>Approved phone and desktop layouts.</p><div class="milestone-meta">Depends on agreed scope</div></div><span class="badge neutral">2 deliverables</span></li><li class="milestone"><span class="step">3</span><div><h3>Working website</h3><p>Pages, content editor and enquiry flow on preview.</p><div class="milestone-meta">Depends on approved design</div></div><span class="badge neutral">3 deliverables</span></li><li class="milestone"><span class="step">4</span><div><h3>Quality verified</h3><p>Feature behavior, access and phone checks pass.</p></div><span class="badge neutral">2 deliverables</span></li><li class="milestone"><span class="step">5</span><div><h3>Launch complete</h3><p>Live release, smoke check and handover.</p></div><span class="badge neutral">2 deliverables</span></li></ol><div class="note warning" style="margin-top:var(--space-4)"><strong>Review 3 assumptions</strong><br>Content readiness · editor permissions · team availability</div><button class="btn" id="inspect-draft" type="button" style="margin-top:var(--space-4)">Inspect sample plan review</button></div></div>
+</section>
+
+<section class="content" id="view-overview" aria-labelledby="overview-title" hidden>
+<div class="page-head"><div><p class="eyebrow">Team lead workspace</p><h1 id="overview-title">Delivery needs attention</h1><p>See the promise, the blocker and the next person to act together.</p></div><button class="btn primary" data-view="planner" type="button">Plan a project</button></div>
+<div class="note warning"><strong>Enquiry flow awaits its final check.</strong> The code is merged; phone acceptance has not been confirmed.</div>
+<div class="section-head" style="margin-top:var(--space-8)"><h2>Active projects</h2><span class="help">Illustrative records</span></div>
+<div class="delivery-list"><article class="delivery-row"><div><span class="label">Project / next milestone</span><button class="title-link" data-view="review" type="button">Studio website</button><p>Working website</p><div class="row" style="margin-top:var(--space-2)"><span class="badge warn">At risk</span><span class="small">Phone verification pending</span></div></div><div><span class="label">Accepted deliverables</span><strong class="numbers">2 of 3 required</strong><p>Owner: Developer A</p><p>Next: reviewer verifies the fix</p></div><div><span class="label">Schedule</span><strong>Target: Friday</strong><p>Forecast: needs reassessment</p><p class="mono">PR #18 · Merged</p></div><button class="btn" data-view="review" type="button">Review evidence</button></article>
+<article class="delivery-row"><div><span class="label">Project / next milestone</span><button class="title-link" id="open-app-project" type="button">Booking application</button><p>Booking flow</p><div class="row" style="margin-top:var(--space-2)"><span class="badge ok">On track</span><span class="small">Next check: slot conflicts</span></div></div><div><span class="label">Accepted deliverables</span><strong class="numbers">1 of 4 required</strong><p>Owner: Developer B</p><p>Next: submit booking preview</p></div><div><span class="label">Schedule</span><strong>Target: next Tuesday</strong><p>Forecast: within target</p><p class="mono">PR #7 · In review</p></div><button class="btn" id="open-app-evidence" type="button">Inspect sample</button></article></div>
+<div class="trace" aria-label="Delivery trace"><span>Promised result</span><i aria-hidden="true">→</i><span>Milestone</span><i aria-hidden="true">→</i><span>Tasks + code</span><i aria-hidden="true">→</i><span class="trace-active">Working evidence</span><i aria-hidden="true">→</i><span>Accepted delivery</span></div><p class="help">Target dates in this specimen are sample labels, not a schedule for developing Dev Hub.</p>
+</section>
+
+<section class="content" id="view-review" aria-labelledby="review-title" hidden>
+<div class="page-head"><div><p class="eyebrow mono">Studio website / DEV-024</p><h1 id="review-title">Verify the enquiry flow</h1><p>A visitor can submit an enquiry and the team receives it.</p></div><span class="badge info" id="review-status">In review</span></div>
+<div class="trace" aria-label="Review trace"><span>Working website</span><i aria-hidden="true">→</i><span>Enquiry flow</span><i aria-hidden="true">→</i><span>PR #18 · Merged</span><i aria-hidden="true">→</i><span class="trace-active">Acceptance checks</span></div>
+<div class="split"><div class="stack-lg"><div><div class="section-head"><h2>Check the behavior</h2><span class="help">Reviewer confirmation</span></div><ul class="checklist"><li><label class="checklabel"><input type="checkbox" name="acceptance" checked><span>A valid enquiry reaches the team.<small>Confirm delivery in the staging mailbox.</small></span></label></li><li><label class="checklabel"><input type="checkbox" name="acceptance" checked><span>Invalid inputs show useful messages.<small>Required fields, email format and retry behavior.</small></span></label></li><li><label class="checklabel"><input type="checkbox" name="acceptance"><span>The form works on a phone.<small>Check layout, focus and submission feedback.</small></span></label></li></ul></div><div class="note" id="review-feedback" aria-live="polite">Complete all three sample checks before accepting this deliverable.</div><div class="row"><button class="btn primary" id="accept-sample" type="button" disabled>Accept sample deliverable</button><button class="btn" id="request-changes" type="button">Request changes</button><button class="btn quiet" id="reset-review" type="button">Reset sample</button></div><p class="help">This specimen records your selections only in this open page. It does not approve real work.</p></div>
+<aside class="panel" aria-label="Recorded evidence"><h2>Evidence to inspect</h2><div class="evidence-row"><div><strong class="mono">example/studio-site</strong><small>Connected repository specimen</small></div><span class="badge neutral">Sample</span></div><div class="evidence-row"><div><strong>PR #18</strong><small>Code integration state</small></div><span class="badge info">Merged</span></div><div class="evidence-row"><div><strong>Automated checks</strong><small>For sample commit 4f2a9c1</small></div><span class="badge ok">Passed</span></div><div class="evidence-row"><div><strong>Staging preview</strong><small>Evidence revision 4f2a9c1</small></div><button class="btn quiet" id="inspect-evidence" type="button">Inspect</button></div><p class="help" style="margin-top:var(--space-4)">Code checks and reviewer acceptance are separate records. Approval belongs to the version that was checked.</p></aside></div>
+</section>
+</main>
+</div>
+
+<section class="catalogue" aria-labelledby="catalogue-title"><h2 id="catalogue-title">A small, consistent system</h2><p>The same tokens and component rules support planning, tracking and verification. Use the theme control to inspect both palettes.</p><div class="catalogue-grid"><div><h3>Working colors</h3><div class="swatch"><b style="background:var(--accent)"></b><span>Monochrome action<small>Primary actions, precise contrast</small></span></div><div class="swatch"><b style="background:var(--highlight)"></b><span>Steel-blue checkpoint<small>Current evidence or checkpoint</small></span></div><div class="swatch"><b style="background:var(--surface-subtle)"></b><span>Quiet surface<small>Supporting context</small></span></div></div><div><h3>Written status</h3><div class="row"><span class="badge draft">Draft</span><span class="badge info">In review</span><span class="badge ok">Accepted</span><span class="badge warn">At risk</span><span class="badge bad">Failed</span><span class="badge neutral">Stale</span></div><p class="help" style="margin-top:var(--space-3)">Labels carry meaning. Color supports them.</p></div><div><h3>Type and spacing</h3><p style="font-family:var(--font-heading);font-size:var(--text-section)">A clear next action</p><p class="small secondary" style="margin-top:var(--space-2)">Working UI: 14px · row: 52px</p><p class="key" style="margin-top:var(--space-2)">DEV-024 · 4f2a9c1</p><p class="help" style="margin-top:var(--space-2)">4px spacing unit · 40px controls · 44px touch targets</p></div></div></section>
+<footer class="footer">Dev Hub design manual v0.2 · Name confirmed; visual direction proposed. Sample project names, people, states and dates are illustrative. No external resources or application services are loaded.</footer>
+
+<dialog id="info-dialog" aria-labelledby="info-title"><div class="dialog-head"><h2 id="info-title">Sample information</h2><button class="btn quiet" data-close="info-dialog" type="button" aria-label="Close sample information">Close</button></div><div id="info-body"></div><form method="dialog"><button class="btn" type="submit">Return to preview</button></form></dialog>
+<dialog id="changes-dialog" aria-labelledby="changes-title"><div class="dialog-head"><h2 id="changes-title">Request sample changes</h2><button class="btn quiet" data-close="changes-dialog" type="button" aria-label="Close change request">Close</button></div><form id="changes-form"><label class="field">What needs to change?<textarea id="change-reason" rows="4" required placeholder="Describe the failed behavior and evidence."></textarea></label><p class="help" style="margin-top:var(--space-3)">This is a local specimen. No message will be sent.</p><div class="row" style="margin-top:var(--space-4)"><button class="btn primary" type="submit">Apply sample request</button><button class="btn" data-close="changes-dialog" type="button">Cancel</button></div></form></dialog>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const views = ['planner','overview','review'];
+  const breadcrumbs = {planner:'Projects / Plan a project',overview:'Workspace / Delivery overview',review:'Studio website / Review & QA'};
+  function showView(view) {
+    if (!views.includes(view)) return;
+    views.forEach(name => { $('view-'+name).hidden = name !== view; });
+    document.querySelectorAll('.navitem[data-view]').forEach(button => {
+      if (button.dataset.view === view) button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    });
+    $('breadcrumb').textContent = breadcrumbs[view];
+  }
+  document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
+  $('theme-toggle').addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme !== 'dark';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('theme-toggle').setAttribute('aria-pressed',String(dark));
+    $('theme-toggle').textContent = dark ? 'Use light theme' : 'Use dark theme';
+  });
+  function showInfo(title, paragraphs) {
+    $('info-title').textContent = title;
+    $('info-body').replaceChildren(...paragraphs.map(text => {
+      const p = document.createElement('p'); p.textContent = text; return p;
+    }));
+    $('info-dialog').showModal();
+  }
+  document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).close()));
+  $('generate-sample').addEventListener('click', () => {
+    if (!$('project-name').value.trim() || !$('project-brief').value.trim()) {
+      $('generation-message').className = 'note error';
+      $('generation-message').textContent = 'Enter a project name and brief to inspect the preset example. Your input remains on this page.';
+      return;
+    }
+    $('generation-state').value = 'ready'; setGenerationState();
+    $('generation-message').textContent = 'Preset sample displayed. Your edited brief is preserved; this preview has not generated a customized plan.';
+  });
+  function setGenerationState() {
+    const state = $('generation-state').value;
+    $('generation-message').className = state === 'error' ? 'note error' : 'help';
+    $('generate-sample').disabled = state === 'working';
+    $('draft-panel').setAttribute('aria-busy',String(state === 'working'));
+    $('generation-message').textContent = state === 'working' ? 'Drafting milestones and task dependencies… (simulated state)' : state === 'error' ? 'The draft could not be generated. Your brief is preserved. (simulated state)' : 'Sample draft ready. Review the unresolved assumptions; calendar dates are not committed.';
+  }
+  $('generation-state').addEventListener('change',setGenerationState);
+  $('inspect-draft').addEventListener('click', () => showInfo('Sample plan review',[
+    '5 milestones and 11 deliverables are proposed for the preset website brief. Each would expand into tasks, dependencies and acceptance checks in the application.',
+    'Open assumptions: content readiness, editor permissions and team availability. No calendar dates or team assignments are approved.',
+    'The real application will require resolution of blocking planning inputs before activation. This specimen does not approve a plan.'
+  ]));
+  const bookingInfo = () => showInfo('Booking application · sample record',[
+    'Next milestone: Booking flow. One of four required deliverables is accepted. Developer B is an illustrative owner.',
+    'Next action: submit the working booking preview, including checks for conflicting bookings. No real repository or project data is connected.'
+  ]);
+  $('open-app-project').addEventListener('click',bookingInfo);
+  $('open-app-evidence').addEventListener('click',bookingInfo);
+  $('inspect-evidence').addEventListener('click', () => showInfo('Staging evidence · sample revision 4f2a9c1',[
+    'Repository: example/studio-site. PR #18 is marked merged. Automated code checks are shown as passed for this example.',
+    'The reviewer must inspect the actual behavior of the enquiry form and confirm the recorded acceptance checks. This specimen provides no live website or actual test execution.'
+  ]));
+  const checks = [...document.querySelectorAll('input[name="acceptance"]')];
+  let accepted = false;
+  function updateAcceptance() {
+    const complete = checks.every(check => check.checked);
+    if (!complete && accepted) {
+      accepted = false; $('review-status').textContent = 'Needs reassessment'; $('review-status').className = 'badge warn';
+    }
+    $('accept-sample').disabled = !complete || accepted;
+    $('accept-sample').textContent = accepted ? 'Sample accepted' : 'Accept sample deliverable';
+    if (!accepted) $('review-feedback').textContent = complete ? 'All sample checks are confirmed. You can now demonstrate explicit reviewer acceptance.' : 'Complete all three sample checks before accepting this deliverable.';
+  }
+  checks.forEach(check => check.addEventListener('change', updateAcceptance));
+  $('accept-sample').addEventListener('click', () => {
+    if (!checks.every(check => check.checked)) return;
+    accepted = true; $('review-status').textContent = 'Accepted · sample'; $('review-status').className = 'badge ok';
+    $('review-feedback').textContent = 'Sample acceptance recorded for evidence revision 4f2a9c1 in this page only. No real work was approved.';
+    updateAcceptance();
+  });
+  $('request-changes').addEventListener('click', () => $('changes-dialog').showModal());
+  $('changes-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!$('changes-form').reportValidity()) return;
+    accepted = false; checks[2].checked = false; updateAcceptance();
+    $('review-status').textContent = 'Changes requested'; $('review-status').className = 'badge warn';
+    $('review-feedback').textContent = 'Sample change request: '+$('change-reason').value.trim()+'. No message was sent.';
+    $('changes-dialog').close();
+  });
+  $('reset-review').addEventListener('click', () => {
+    accepted = false; checks.forEach((check,index) => {check.checked = index < 2;});
+    $('review-status').textContent = 'In review'; $('review-status').className = 'badge info';
+    $('change-reason').value = ''; updateAcceptance();
+  });
+})();
+</script>
+</body>
+</html>

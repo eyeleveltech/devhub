@@ -1,0 +1,249 @@
+{
+  "format": "dev-hub.product-brief",
+  "schemaVersion": 1,
+  "product": {
+    "name": "Team planner",
+    "summary": "Illustrative new-product brief with one detailed feature.",
+    "problem": "A small team needs a shared view of assigned development work.",
+    "users": [
+      "Team lead",
+      "Developer"
+    ],
+    "successCriteria": [
+      "A developer can access their assigned work after signing in."
+    ],
+    "constraints": [
+      "Use the existing team identity provider if available."
+    ],
+    "outOfScope": [
+      "Public registration for the first release."
+    ],
+    "platforms": [
+      "web-app",
+      "backend-api"
+    ],
+    "mobileCodebase": "undecided",
+    "workType": "new",
+    "repositoryUrl": "",
+    "teamCapacityNotes": "Team availability has not been supplied."
+  },
+  "modules": [
+    {
+      "id": "M-accounts",
+      "name": "Accounts and access",
+      "description": "Authentication for invited team members.",
+      "features": [
+        {
+          "id": "F-sign-in",
+          "name": "Team member sign-in",
+          "description": "An invited team member signs in and reaches their work area. This is a proposed requirement, not an implementation claim.",
+          "users": [
+            "Team lead",
+            "Developer"
+          ],
+          "priority": "must",
+          "requirements": [
+            "Authenticate invited members using the agreed identity method.",
+            "Show a clear failure message without revealing whether an account exists."
+          ],
+          "dataApiRequirements": [
+            "Validate the session on protected API requests."
+          ],
+          "accessPrivacyRules": [
+            "Unauthenticated users cannot access another member's assigned work."
+          ],
+          "externalDependencies": [
+            "Identity-provider choice must be confirmed."
+          ],
+          "flow": {
+            "trigger": "A team member opens the application.",
+            "preconditions": [
+              "The person has been invited to the team."
+            ],
+            "steps": [
+              "Open the sign-in screen.",
+              "Complete the agreed authentication method.",
+              "Validate the session.",
+              "Open the member work area."
+            ],
+            "outcome": "The member sees the work they are allowed to access."
+          },
+          "acceptanceCriteria": [
+            "Given a valid invited member, successful authentication opens their work area.",
+            "Given an invalid authentication attempt, protected work stays inaccessible.",
+            "Given an expired session, the member is asked to sign in again."
+          ],
+          "dependencies": [],
+          "states": {
+            "loading": "Show progress and prevent duplicate submissions.",
+            "empty": "Explain how an uninvited person can contact the team lead.",
+            "error": "Explain that sign-in failed and allow a retry.",
+            "permissionDenied": "Show an access-denied message without private project details.",
+            "offline": "Explain that authentication needs a connection."
+          },
+          "openQuestions": [
+            "Which identity provider will the team use?"
+          ],
+          "assumptions": [
+            "Team access is invitation-only for the first release."
+          ],
+          "platformWork": [
+            {
+              "platform": "web-app",
+              "releaseScope": "included",
+              "deliveryIntent": "build",
+              "requirements": [],
+              "acceptanceCriteria": [],
+              "gaps": [],
+              "evidence": {
+                "level": "proposed",
+                "references": [
+                  {
+                    "sourceId": "S-planning",
+                    "location": "Initial product planning conversation",
+                    "note": "Illustrative requirement supplied as a planning example."
+                  }
+                ],
+                "verification": {
+                  "url": "",
+                  "revision": "",
+                  "notes": ""
+                }
+              }
+            },
+            {
+              "platform": "backend-api",
+              "releaseScope": "included",
+              "deliveryIntent": "build",
+              "requirements": [],
+              "acceptanceCriteria": [],
+              "gaps": [],
+              "evidence": {
+                "level": "proposed",
+                "references": [
+                  {
+                    "sourceId": "S-planning",
+                    "location": "Initial product planning conversation",
+                    "note": "Illustrative requirement supplied as a planning example."
+                  }
+                ],
+                "verification": {
+                  "url": "",
+                  "revision": "",
+                  "notes": ""
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "release": {
+    "goal": "Let invited members access their assigned work.",
+    "strategy": "together",
+    "order": [
+      "web-app"
+    ],
+    "startDate": null,
+    "targetDate": null,
+    "holidays": []
+  },
+  "sources": [
+    {
+      "id": "S-planning",
+      "kind": "conversation",
+      "label": "Illustrative planning conversation",
+      "url": "",
+      "revision": ""
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q-identity",
+      "question": "Which identity provider will the team use?",
+      "blocking": true,
+      "featureIds": [
+        "F-sign-in"
+      ]
+    }
+  ],
+  "decisions": [],
+  "journeys": [
+    {
+      "id": "J-access-work",
+      "name": "Sign in to view assigned work",
+      "users": [
+        "Developer"
+      ],
+      "trigger": "The invited developer opens the application.",
+      "steps": [
+        {
+          "featureId": "F-sign-in",
+          "platform": "web-app",
+          "description": "Authenticate and open the permitted work area."
+        }
+      ],
+      "outcome": "The developer can access their assigned work."
+    }
+  ],
+  "components": [
+    {
+      "id": "C-web",
+      "name": "Browser application",
+      "kind": "client",
+      "platform": "web-app",
+      "description": "Proposed browser interface.",
+      "evidence": {
+        "level": "proposed",
+        "references": [],
+        "verification": {
+          "url": "",
+          "revision": "",
+          "notes": ""
+        }
+      }
+    },
+    {
+      "id": "C-api",
+      "name": "Application API",
+      "kind": "service",
+      "platform": "backend-api",
+      "description": "Proposed protected application API.",
+      "evidence": {
+        "level": "proposed",
+        "references": [],
+        "verification": {
+          "url": "",
+          "revision": "",
+          "notes": ""
+        }
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "R-web-api",
+      "fromComponentId": "C-web",
+      "toComponentId": "C-api",
+      "kind": "calls",
+      "description": "The browser calls the protected API after authentication. This is a proposed relationship.",
+      "references": []
+    }
+  ],
+  "risks": [
+    {
+      "id": "K-identity",
+      "description": "The identity provider is undecided.",
+      "impact": "Authentication estimates may change after provider selection.",
+      "mitigation": "Confirm the existing team provider before implementation planning.",
+      "blocking": true,
+      "featureIds": [
+        "F-sign-in"
+      ],
+      "sourceIds": [
+        "S-planning"
+      ]
+    }
+  ]
+}

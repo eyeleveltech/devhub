@@ -1,0 +1,187 @@
+import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { allTasks, today, type Activity, type Member, type Plan, type Project, type ProjectAction, type ProjectInput, type Repository } from "./model";
+import { resolveFeatureScopes } from "./planning";
+import { hydrateImportedPlan, importFingerprint, importedProjectInput, validatePlanDocument } from "./plan-import";
+import { AppError, applyAction, refreshSchedule, repositoryUrl } from "./workflow";
+import { assertRevisionApplicable, currentPlanDocument, prepareRevision, type RevisionProposal } from "./plan-revisions";
+
+type Row = { id: string; document: string; version: number; created_at: string; updated_at: string };
+export class WorkspaceStore {
+  readonly db: DatabaseSync;
+  constructor(databasePath: string) {
+    if (databasePath !== ":memory:") mkdirSync(path.dirname(databasePath), { recursive: true });
+    this.db = new DatabaseSync(databasePath);
+    const schemaVersion = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
+    if (schemaVersion > 2) { this.db.close(); throw new Error("This workspace needs a newer Dev Hub version"); }
+    this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS team (id TEXT PRIMARY KEY, document TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, document TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id TEXT NOT NULL REFERENCES projects(id), message TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS activity_project ON activity(project_id, id);
+      CREATE TABLE IF NOT EXISTS plan_revisions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), status TEXT NOT NULL CHECK(status IN ('pending','applied','dismissed')), base_fingerprint TEXT NOT NULL, document TEXT NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL, applied_at TEXT, previous_document TEXT, previous_plan TEXT, previous_version INTEGER);
+      CREATE UNIQUE INDEX IF NOT EXISTS one_pending_revision ON plan_revisions(project_id) WHERE status='pending';
+      CREATE INDEX IF NOT EXISTS revisions_project ON plan_revisions(project_id, created_at);`);
+    if (schemaVersion < 2) this.db.exec("PRAGMA user_version=2;");
+  }
+  close() { this.db.close(); }
+  private transaction<T>(callback: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try { const result = callback(); this.db.exec("COMMIT"); return result; }
+    catch (error) { this.db.exec("ROLLBACK"); throw error; }
+  }
+  members(): Member[] {
+    return (this.db.prepare("SELECT document FROM team ORDER BY rowid").all() as { document: string }[]).map((r) => JSON.parse(r.document));
+  }
+  saveMember(value: Omit<Member, "id">, id?: string): Member {
+    return this.transaction(() => {
+      if (id && !this.members().some((m) => m.id === id)) throw new AppError("Team member not found", 404);
+      const member: Member = { ...value, id: id ?? randomUUID() };
+      this.db.prepare("INSERT INTO team(id, document) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET document=excluded.document").run(member.id, JSON.stringify(member));
+      const members = this.members(); const projects = this.projects();
+      for (const project of projects.filter((p) => p.status === "draft")) {
+        project.plan = refreshSchedule(project, members, projects);
+        this.persist(project, "Draft forecast refreshed after team availability changed");
+      }
+      return member;
+    });
+  }
+  private decode(row: Row): Project {
+    return { ...JSON.parse(row.document), id: row.id, version: row.version, createdAt: row.created_at, updatedAt: row.updated_at };
+  }
+  projects(): Project[] {
+    return (this.db.prepare("SELECT * FROM projects ORDER BY updated_at DESC").all() as Row[]).map((row) => this.decode(row));
+  }
+  project(id: string): Project {
+    const row = this.db.prepare("SELECT * FROM projects WHERE id=?").get(id) as Row | undefined;
+    if (!row) throw new AppError("Project not found", 404);
+    return this.decode(row);
+  }
+  private record(id: string, message: string) {
+    this.db.prepare("INSERT INTO activity(project_id, message, created_at) VALUES (?, ?, ?)").run(id, message, new Date().toISOString());
+  }
+  activity(id: string): Activity[] {
+    return (this.db.prepare("SELECT id, project_id AS projectId, message, created_at AS createdAt FROM activity WHERE project_id=? ORDER BY id DESC LIMIT 60").all(id) as Activity[]).map((row) => ({ ...row }));
+  }
+  importPlan(value: unknown, fileName: string): Project {
+    const document = validatePlanDocument(value);
+    if (document.revisionOf) throw new AppError("This is a revision for an existing project. Open that project's Revisions tab instead of creating a new project.");
+    return this.createProject(importedProjectInput(document), hydrateImportedPlan(document), { document, fingerprint: importFingerprint(document), fileName, importedAt: new Date().toISOString() });
+  }
+  createProject(input: ProjectInput, plan: Plan, importedPlan?: Project["importedPlan"]): Project {
+    return this.transaction(() => {
+      if (importedPlan) {
+        const existing = this.projects().find((p) => p.importedPlan?.fingerprint === importedPlan.fingerprint);
+        if (existing) return existing;
+      }
+      const url = repositoryUrl(input.repositoryUrl); const time = new Date().toISOString();
+      const project: Project = {
+        id: randomUUID(), title: input.title, brief: input.brief, kind: input.kind, status: "draft",
+        platforms: input.platforms, workType: input.workType, featureScopes: resolveFeatureScopes(input),
+        launchStrategy: input.launchStrategy, launchOrder: input.launchOrder, mobileCodebase: input.mobileCodebase,
+        startDate: input.startDate, targetDate: input.targetDate, holidays: input.holidays, plan,
+        repository: url ? { url, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null,
+        version: 1, createdAt: time, updatedAt: time,
+        ...(importedPlan ? { importedPlan } : {}),
+      };
+      project.plan = refreshSchedule(project, this.members(), this.projects());
+      this.db.prepare("INSERT INTO projects(id, document, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").run(project.id, JSON.stringify(project), 1, time, time);
+      this.record(project.id, `${plan.generatedBy === "import" ? "External plan imported" : plan.generatedBy === "openai" ? "AI project plan drafted" : "Rules-based project plan drafted"}; approval pending`);
+      return project;
+    });
+  }
+  private persist(project: Project, message: string) {
+    const next = { ...project, version: project.version + 1, updatedAt: new Date().toISOString() };
+    const result = this.db.prepare("UPDATE projects SET document=?, version=?, updated_at=? WHERE id=? AND version=?").run(JSON.stringify(next), next.version, next.updatedAt, project.id, project.version);
+    if (Number(result.changes) !== 1) throw new AppError("The project changed. Refresh before saving.", 409);
+    this.record(project.id, message); return next;
+  }
+  pendingRevision(id: string): RevisionProposal | null {
+    const row = this.db.prepare("SELECT * FROM plan_revisions WHERE project_id=? AND status='pending'").get(id) as { id: string; project_id: string; document: string; file_name: string; base_fingerprint: string; created_at: string } | undefined;
+    return row ? { id: row.id, projectId: row.project_id, document: JSON.parse(row.document), fileName: row.file_name, baseFingerprint: row.base_fingerprint, createdAt: row.created_at } : null;
+  }
+  revisionHistory(id: string) {
+    return this.db.prepare("SELECT id, status, file_name AS fileName, created_at AS createdAt, applied_at AS appliedAt, previous_version AS previousVersion FROM plan_revisions WHERE project_id=? ORDER BY created_at DESC LIMIT 50").all(id).map((row) => ({ ...row }));
+  }
+  previewRevision(id: string, version: number, value: unknown) {
+    const source = this.project(id);
+    if (source.version !== version) throw new AppError("This project changed. Refresh and preview the revision again.", 409);
+    return prepareRevision(source, value, this.members(), this.projects()).report;
+  }
+  proposeRevision(id: string, version: number, value: unknown, fileName: string): RevisionProposal {
+    return this.transaction(() => {
+      const source = this.project(id);
+      if (source.version !== version) throw new AppError("This project changed. Preview the latest version first.", 409);
+      if (source.status !== "active") throw new AppError("Apply a reviewed revision directly to this draft");
+      const prepared = prepareRevision(source, value, this.members(), this.projects()); assertRevisionApplicable(prepared.report);
+      const existing = this.pendingRevision(id);
+      const document = validatePlanDocument(value);
+      if (existing) {
+        if (importFingerprint(existing.document) === importFingerprint(document)) return existing;
+        throw new AppError("A revision is already proposed. Review or dismiss it before proposing another.", 409);
+      }
+      const proposal: RevisionProposal = { id: randomUUID(), projectId: id, document, fileName, baseFingerprint: prepared.report.baseFingerprint, createdAt: new Date().toISOString() };
+      this.db.prepare("INSERT INTO plan_revisions(id,project_id,status,base_fingerprint,document,file_name,created_at) VALUES (?,?,'pending',?,?,?,?)").run(proposal.id, id, proposal.baseFingerprint, JSON.stringify(document), fileName, proposal.createdAt);
+      this.record(id, "Plan revision proposed; active work and capacity unchanged"); return proposal;
+    });
+  }
+  applyRevision(id: string, version: number, input: { document?: unknown; fileName?: string; proposalId?: string; confirmScope: boolean; acknowledgeRisk: boolean }): Project {
+    return this.transaction(() => {
+      const source = this.project(id);
+      if (source.version !== version) throw new AppError("This project changed. Refresh and review the revision again.", 409);
+      const pending = this.pendingRevision(id);
+      if (source.status === "active" && (!input.proposalId || pending?.id !== input.proposalId)) throw new AppError("Propose this active-plan revision before approving it", 409);
+      if (source.status === "draft" && input.proposalId) throw new AppError("This project is a draft; preview and apply the file directly");
+      if (!input.confirmScope) throw new AppError("Confirm the revised scope, assumptions and preserved work before applying");
+      const value = source.status === "active" ? pending!.document : input.document;
+      if (pending && input.proposalId && pending.baseFingerprint !== importFingerprint(currentPlanDocument(source))) throw new AppError("The authored plan changed since this proposal. Dismiss it and prepare a new revision.", 409);
+      const prepared = prepareRevision(source, value, this.members(), this.projects()); assertRevisionApplicable(prepared.report);
+      const next = prepared.project;
+      if (source.status === "active") {
+        if (!next.plan.forecastDate) throw new AppError(next.plan.scheduleWarnings[0] ?? "The revised plan needs feasible capacity before approval");
+        if (prepared.report.missesTarget && !input.acknowledgeRisk) throw new AppError("The revised forecast misses the target. Explicitly acknowledge the schedule risk.");
+        if (prepared.report.changes.some((c) => c.kind === "task") && this.projects().filter((p) => p.id !== id && p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()))) throw new AppError("Another active project has overdue unfinished work. Review it before reserving revised capacity.");
+        next.plan.assumptions.forEach((a) => { if (a.blocking) a.resolved = true; });
+      }
+      next.importedPlan!.fileName = input.proposalId ? pending!.fileName : input.fileName!;
+      const previousDocument = JSON.stringify(currentPlanDocument(source)); const previousPlan = JSON.stringify(source.plan); const time = new Date().toISOString();
+      if (input.proposalId) {
+        this.db.prepare("UPDATE plan_revisions SET status='applied',applied_at=?,previous_document=?,previous_plan=?,previous_version=? WHERE id=? AND project_id=? AND status='pending'").run(time, previousDocument, previousPlan, source.version, input.proposalId, id);
+      } else {
+        this.db.prepare("INSERT INTO plan_revisions(id,project_id,status,base_fingerprint,document,file_name,created_at,applied_at,previous_document,previous_plan,previous_version) VALUES (?,?,'applied',?,?,?,?,?,?,?,?)").run(randomUUID(), id, prepared.report.baseFingerprint, JSON.stringify(next.importedPlan!.document), input.fileName!, time, time, previousDocument, previousPlan, source.version);
+      }
+      return this.persist(next, `${source.status === "active" ? "Proposed revision approved" : "Draft revised"}; existing task progress and evidence preserved`);
+    });
+  }
+  dismissRevision(id: string, version: number, proposalId: string) {
+    return this.transaction(() => {
+      if (this.project(id).version !== version) throw new AppError("The project changed. Refresh first.", 409);
+      const result = this.db.prepare("UPDATE plan_revisions SET status='dismissed' WHERE id=? AND project_id=? AND status='pending'").run(proposalId, id);
+      if (Number(result.changes) !== 1) throw new AppError("This proposal is no longer pending", 409);
+      this.record(id, "Plan revision dismissed; active work unchanged");
+    });
+  }
+  act(id: string, action: ProjectAction): Project {
+    return this.transaction(() => {
+      const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id));
+      return this.persist(project, message);
+    });
+  }
+  updateRepository(id: string, expectedVersion: number, result: Repository): Project {
+    return this.transaction(() => {
+      const project = this.project(id);
+      if (project.version !== expectedVersion || project.repository?.url !== result.url) throw new AppError("The project changed during the refresh. Try again.", 409);
+      project.repository = result;
+      return this.persist(project, result.error ? "Repository refresh failed; previous evidence retained" : "Repository metadata and open pull requests refreshed");
+    });
+  }
+  exportData() { return this.transaction(() => ({ format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.projects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })) })); }
+}
+
+let store: WorkspaceStore | undefined;
+export function getStore(): WorkspaceStore {
+  store ??= new WorkspaceStore(process.env.DEV_HUB_DATABASE_PATH || path.join(process.cwd(), "data", "dev-hub.sqlite"));
+  return store;
+}

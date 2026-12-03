@@ -1,0 +1,996 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dev-hub.local/schemas/product-brief-v1.json",
+  "title": "Dev Hub product brief v1",
+  "description": "Proposed portable planning format. Runtime import is not implemented. Semantic reference, date-order, verification and total-feature rules are specified in the design.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "dev-hub.product-brief"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "problem": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "successCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "outOfScope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform"
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "mobileCodebase": {
+          "type": "string",
+          "enum": [
+            "shared",
+            "separate",
+            "undecided"
+          ]
+        },
+        "workType": {
+          "type": "string",
+          "enum": [
+            "new",
+            "improvement",
+            "undecided"
+          ]
+        },
+        "repositoryUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "teamCapacityNotes": {
+          "type": "string",
+          "maxLength": 1600
+        }
+      },
+      "required": [
+        "name",
+        "summary",
+        "problem",
+        "users",
+        "successCriteria",
+        "constraints",
+        "outOfScope",
+        "platforms",
+        "mobileCodebase",
+        "workType",
+        "repositoryUrl",
+        "teamCapacityNotes"
+      ]
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/module"
+      },
+      "minItems": 0,
+      "maxItems": 20
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "strategy": {
+          "type": "string",
+          "enum": [
+            "together",
+            "staggered",
+            "undecided"
+          ]
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platform"
+          },
+          "minItems": 0,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "startDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "targetDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "holidays": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          },
+          "minItems": 0,
+          "maxItems": 120,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "goal",
+        "strategy",
+        "order",
+        "startDate",
+        "targetDate",
+        "holidays"
+      ]
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      },
+      "minItems": 0,
+      "maxItems": 200
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/question"
+      },
+      "minItems": 0,
+      "maxItems": 100
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decision"
+      },
+      "minItems": 0,
+      "maxItems": 200
+    },
+    "journeys": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/journey"
+      },
+      "maxItems": 100
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/component"
+      },
+      "maxItems": 50
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relationship"
+      },
+      "maxItems": 100
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/risk"
+      },
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "product",
+    "modules",
+    "release",
+    "sources",
+    "questions",
+    "decisions",
+    "journeys",
+    "components",
+    "relationships",
+    "risks"
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "website",
+        "web-app",
+        "android",
+        "ios",
+        "backend-api"
+      ]
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sourceId": {
+          "$ref": "#/$defs/id"
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800
+        }
+      },
+      "required": [
+        "sourceId",
+        "location",
+        "note"
+      ]
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trigger": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        }
+      },
+      "required": [
+        "trigger",
+        "preconditions",
+        "steps",
+        "outcome"
+      ]
+    },
+    "states": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "loading": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "empty": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "error": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "permissionDenied": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "offline": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        }
+      },
+      "required": [
+        "loading",
+        "empty",
+        "error",
+        "permissionDenied",
+        "offline"
+      ]
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2400
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "must",
+            "should",
+            "later",
+            "undecided"
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "dataApiRequirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "accessPrivacyRules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "externalDependencies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "flow": {
+          "$ref": "#/$defs/flow"
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 200,
+          "uniqueItems": true
+        },
+        "states": {
+          "$ref": "#/$defs/states"
+        },
+        "openQuestions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1600
+          },
+          "minItems": 0,
+          "maxItems": 30
+        },
+        "platformWork": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/platformWork"
+          },
+          "maxItems": 5
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "users",
+        "priority",
+        "requirements",
+        "dataApiRequirements",
+        "accessPrivacyRules",
+        "externalDependencies",
+        "flow",
+        "acceptanceCriteria",
+        "dependencies",
+        "states",
+        "openQuestions",
+        "assumptions",
+        "platformWork"
+      ]
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1600
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "features"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "repository",
+            "document",
+            "conversation"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "url": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label",
+        "url",
+        "revision"
+      ]
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "featureIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 200,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "question",
+        "blocking",
+        "featureIds"
+      ]
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 200,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "sourceIds"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "documented",
+            "code_found",
+            "test_found",
+            "user_verified"
+          ]
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "minItems": 0,
+          "maxItems": 20
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1000
+            },
+            "revision": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 160
+            },
+            "notes": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1600
+            }
+          },
+          "required": [
+            "url",
+            "revision",
+            "notes"
+          ]
+        }
+      },
+      "required": [
+        "level",
+        "references",
+        "verification"
+      ]
+    },
+    "platformWork": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "$ref": "#/$defs/platform"
+        },
+        "releaseScope": {
+          "type": "string",
+          "enum": [
+            "included",
+            "later",
+            "excluded",
+            "undecided"
+          ]
+        },
+        "deliveryIntent": {
+          "type": "string",
+          "enum": [
+            "build",
+            "complete",
+            "fix",
+            "verify",
+            "none",
+            "undecided"
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1600
+          },
+          "maxItems": 30
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1600
+          },
+          "maxItems": 30
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1600
+          },
+          "maxItems": 30
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "platform",
+        "releaseScope",
+        "deliveryIntent",
+        "requirements",
+        "acceptanceCriteria",
+        "gaps",
+        "evidence"
+      ]
+    },
+    "journey": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1600
+          },
+          "maxItems": 30
+        },
+        "trigger": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "featureId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "platform": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/platform"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1600
+              }
+            },
+            "required": [
+              "featureId",
+              "platform",
+              "description"
+            ]
+          },
+          "maxItems": 50
+        },
+        "outcome": {
+          "type": "string",
+          "maxLength": 1600
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "users",
+        "trigger",
+        "steps",
+        "outcome"
+      ]
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "client",
+            "service",
+            "data-store",
+            "external-service",
+            "other"
+          ]
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/platform"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "platform",
+        "description",
+        "evidence"
+      ]
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "fromComponentId": {
+          "$ref": "#/$defs/id"
+        },
+        "toComponentId": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "uses",
+            "reads",
+            "writes",
+            "calls",
+            "depends_on"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "id",
+        "fromComponentId",
+        "toComponentId",
+        "kind",
+        "description",
+        "references"
+      ]
+    },
+    "risk": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "impact": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "mitigation": {
+          "type": "string",
+          "maxLength": 1600
+        },
+        "blocking": {
+          "type": "boolean"
+        },
+        "featureIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 200,
+          "uniqueItems": true
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 200,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "impact",
+        "mitigation",
+        "blocking",
+        "featureIds",
+        "sourceIds"
+      ]
+    }
+  }
+}

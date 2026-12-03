@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dev Hub Build Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Dela+Gothic+One&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one planning sheet read top to bottom: summary, team & calendar, timeline, stages, people, Flowzen fit, decisions */
+:root{
+  --bg:#F3F4EE; --surface:#FFFFFF; --sunk:#E9ECE3; --ink:#15201B; --muted:#56675F; --hair:#D3D9CE; --edge:#0A0A0A;
+  --forest:#2D5C4F; --on-forest:#F5F5F0; --lime:#E2FEA5; --on-lime:#173229;
+  --bar:#2D5C4F; --on-bar:#F5F5F0;
+  --tag-new:#A9472F; --tag-new-bg:#FBE6DF; --tag-reuse:#2D5C4F; --tag-reuse-bg:#E1EEE8;
+  --ok:#2E7A4E; --doing:#A86A12; --todo:#8A968F; --warn:#B4442A;
+  --shade:45,92,79;
+  --display:"Dela Gothic One","Arial Black",Impact,sans-serif;
+  --body:"Bricolage Grotesque","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1F19; --surface:#152C24; --sunk:#11261F; --ink:#EEF2EA; --muted:#9DB3A9; --hair:#2A463C; --edge:#E9EEE4;
+    --forest:#7FC8AA; --on-forest:#0E1F19; --lime:#E2FEA5; --on-lime:#173229;
+    --bar:#5FAF8F; --on-bar:#0E1F19;
+    --tag-new:#F3A58F; --tag-new-bg:#3A231C; --tag-reuse:#9ED9C0; --tag-reuse-bg:#1D3A30;
+    --ok:#6FD39B; --doing:#F0C36A; --todo:#8C9E96; --warn:#F3A58F;
+    --shade:127,200,170;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1F19; --surface:#152C24; --sunk:#11261F; --ink:#EEF2EA; --muted:#9DB3A9; --hair:#2A463C; --edge:#E9EEE4;
+  --forest:#7FC8AA; --on-forest:#0E1F19; --lime:#E2FEA5; --on-lime:#173229;
+  --bar:#5FAF8F; --on-bar:#0E1F19;
+  --tag-new:#F3A58F; --tag-new-bg:#3A231C; --tag-reuse:#9ED9C0; --tag-reuse-bg:#1D3A30;
+  --ok:#6FD39B; --doing:#F0C36A; --todo:#8C9E96; --warn:#F3A58F;
+  --shade:127,200,170;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.page{max-width:1120px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:48px}
+h1,h2,h3{margin:0;text-wrap:balance}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* hero */
+.hero{display:grid;gap:20px}
+.hero-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+h1{font-family:var(--display);font-weight:400;font-size:clamp(42px,7.5vw,76px);line-height:.98;letter-spacing:.01em}
+.lede{max-width:64ch;font-size:17px}
+.savepill{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid var(--hair);background:var(--surface);color:var(--muted)}
+.savepill i{width:8px;height:8px;border-radius:50%;background:var(--todo);display:block}
+.savepill[data-s="saved"] i{background:var(--ok)}
+.savepill[data-s="saving"] i,.savepill[data-s="connecting"] i{background:var(--doing)}
+.savepill[data-s="error"] i,.savepill[data-s="stale"] i{background:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface);border:2px solid var(--edge);border-radius:16px;box-shadow:0 4px 0 var(--edge);overflow:hidden}
+.stat{padding:16px 18px;display:grid;gap:4px;border-left:1px solid var(--hair);min-width:0}
+.stat:first-child{border-left:0}
+.stat .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat .s{font-size:13px;color:var(--muted)}
+.stat.golive{background:var(--lime);color:var(--on-lime)}
+.stat.golive .k,.stat.golive .s{color:var(--on-lime)}
+
+/* sections */
+section{display:grid;gap:18px;min-width:0}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px}
+.sec-head > div{display:grid;gap:6px;min-width:0}
+h2{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.01em;line-height:1.15}
+.sub{color:var(--muted);max-width:70ch}
+.panel{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r);padding:18px;display:grid;gap:14px;min-width:0;align-content:start}
+.panel h3{font-size:16px;font-weight:700}
+.banner{font-size:14px;padding:10px 14px;border-radius:10px;background:var(--sunk);color:var(--ink);border:1px dashed var(--hair)}
+
+/* controls */
+input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--hair);border-radius:8px;padding:7px 9px;min-width:0;width:100%}
+input[type="number"]{font-family:var(--mono);font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--forest);outline-offset:1px}
+label.f{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+label.f small{font-weight:400}
+.btn{font:inherit;font-size:14px;font-weight:700;border:2px solid var(--edge);background:var(--lime);color:var(--on-lime);border-radius:999px;padding:7px 16px;box-shadow:0 3px 0 var(--edge);cursor:pointer;white-space:nowrap}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--edge)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--hair);box-shadow:none;font-weight:600}
+.btn.ghost:hover{border-color:var(--muted)}
+.btn.danger{color:var(--warn)}
+.x{font:inherit;font-size:18px;line-height:1;width:34px;height:34px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
+.x:hover{border-color:var(--hair);color:var(--warn)}
+@media (prefers-reduced-motion: reduce){.btn:active{transform:none}}
+
+/* settings */
+.settings{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px}
+.team-list{display:grid;gap:8px}
+.member{display:grid;grid-template-columns:30px minmax(0,1fr) 128px 150px 34px;grid-template-areas:"n name role avail x";gap:8px;align-items:center}
+.member .n{grid-area:n;font-family:var(--mono);font-size:12px;color:var(--muted);text-align:center}
+.member .nm{grid-area:name}.member .rl{grid-area:role}.member .av{grid-area:avail}.member .x{grid-area:x}
+.team-cols{display:grid;grid-template-columns:30px minmax(0,1fr) 128px 150px 34px;gap:8px;font-size:12px;color:var(--muted);font-weight:600}
+.team-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.cal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hol-list{display:grid;gap:6px;max-height:248px;overflow:auto;padding-right:2px}
+.hol{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:14px}
+.hol .d{font-family:var(--mono);font-size:13px}
+.hol-add{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px}
+.how{font-size:13px;color:var(--muted);border-top:1px solid var(--hair);padding-top:12px}
+
+/* gantt */
+.gantt-wrap{overflow-x:auto;border:1px solid var(--hair);border-radius:var(--r);background:var(--surface)}
+.gantt{min-width:780px;display:grid;grid-template-columns:220px minmax(0,1fr)}
+.g-labels{border-right:1px solid var(--hair)}
+.g-head{height:36px;border-bottom:1px solid var(--hair)}
+.g-row{height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--hair);font-size:14px;white-space:nowrap;overflow:hidden}
+.g-row:last-child{border-bottom:0}
+.g-row b{font-family:var(--mono);font-size:12px;font-weight:500;color:var(--muted);width:22px;flex:none}
+.g-row span{overflow:hidden;text-overflow:ellipsis}
+.g-track{position:relative}
+.g-track .g-row{padding:0;position:relative;overflow:visible}
+.g-month{position:absolute;top:0;height:36px;display:flex;align-items:center;padding-left:8px;font-family:var(--mono);font-size:12px;color:var(--muted);border-left:1px solid var(--hair);white-space:nowrap}
+.g-week{position:absolute;top:36px;bottom:0;width:1px;background:var(--hair);opacity:.55;pointer-events:none}
+.g-today{position:absolute;top:30px;bottom:0;width:2px;background:var(--warn);pointer-events:none}
+.g-today span{position:absolute;top:-2px;left:4px;font-family:var(--mono);font-size:11px;color:var(--warn);white-space:nowrap}
+.bar{position:absolute;top:9px;height:24px;border-radius:6px;background:var(--bar);color:var(--on-bar);font-family:var(--mono);font-size:11.5px;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;min-width:6px}
+.bar.fixed{background:var(--lime);color:var(--on-lime);border:1.5px solid var(--edge)}
+.bar.later{background:transparent;color:var(--ink);border:1.5px dashed var(--forest)}
+.bar-out{position:absolute;top:12px;font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+.dia{position:absolute;top:15px;width:12px;height:12px;background:var(--edge);transform:translateX(-6px) rotate(45deg);border-radius:2px}
+.milestones{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ms{display:grid;gap:2px;padding:12px 14px;border:1px solid var(--hair);border-radius:10px;background:var(--surface)}
+.ms .d{font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+.ms .t{font-weight:700;font-size:14px}
+.ms.key{border:2px solid var(--edge);background:var(--lime);color:var(--on-lime)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:22px;height:12px;border-radius:3px;display:inline-block;background:var(--bar)}
+.sw.fixed{background:var(--lime);border:1.5px solid var(--edge)}
+.sw.later{background:transparent;border:1.5px dashed var(--forest)}
+
+/* stages */
+.stages{display:grid;gap:16px}
+.stage{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r);overflow:hidden;min-width:0}
+.stage-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;padding:16px 18px;align-items:start}
+.code{font-family:var(--display);font-size:17px;width:46px;height:46px;display:grid;place-items:center;border-radius:10px;background:var(--forest);color:var(--on-forest)}
+.code.fixed{background:var(--lime);color:var(--on-lime);border:2px solid var(--edge)}
+.code.later{background:transparent;color:var(--forest);border:2px dashed var(--forest)}
+.stage-title{display:grid;gap:4px;min-width:0}
+.stage-title h3{font-size:19px;font-weight:700;line-height:1.25}
+.stage-title p{color:var(--muted);font-size:14px;max-width:68ch}
+.stage-when{text-align:right;display:grid;gap:2px;justify-items:end}
+.stage-when .d{font-family:var(--mono);font-size:13.5px;white-space:nowrap}
+.stage-when .w{font-size:13px;color:var(--muted)}
+.prog{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-family:var(--mono)}
+.prog .track{width:90px;height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.prog .fill{height:100%;background:var(--ok)}
+.mods-head{display:grid;grid-template-columns:132px minmax(0,1fr) 76px 190px;gap:10px;padding:8px 18px;font-size:12px;font-weight:600;color:var(--muted);border-top:1px solid var(--hair);background:var(--sunk)}
+.mod{display:grid;grid-template-columns:132px minmax(0,1fr) 76px 190px;grid-template-areas:"status name effort owner";gap:10px;align-items:center;padding:9px 18px;border-top:1px solid var(--hair)}
+.mod .st{grid-area:status}.mod .nm{grid-area:name;min-width:0}.mod .ef{grid-area:effort}.mod .ow{grid-area:owner}
+.mod .nm{font-size:14.5px}
+.mod[data-s="done"] .nm .txt{color:var(--muted)}
+.mod select.st[data-s="done"]{color:var(--ok);font-weight:600}
+.mod select.st[data-s="doing"]{color:var(--doing);font-weight:600}
+.tag{font-family:var(--mono);font-size:11px;padding:1px 7px;border-radius:999px;margin-left:8px;white-space:nowrap;vertical-align:1px}
+.tag.reuse{background:var(--tag-reuse-bg);color:var(--tag-reuse)}
+.tag.new{background:var(--tag-new-bg);color:var(--tag-new)}
+.stage-foot{padding:12px 18px;background:var(--sunk);font-size:14px;border-top:1px solid var(--hair);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+.stage-foot b{font-weight:700}
+
+/* matrix */
+.matrix-wrap{overflow-x:auto;border:1px solid var(--hair);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%}
+.matrix{min-width:760px}
+.matrix th,.matrix td{padding:9px 10px;border-bottom:1px solid var(--hair);text-align:center;font-size:13px}
+.matrix th{font-size:12px;color:var(--muted);font-weight:600;background:var(--sunk)}
+.matrix th:first-child,.matrix td:first-child{text-align:left;padding-left:16px}
+.matrix td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.matrix td:first-child{font-family:var(--body);font-size:14px}
+.matrix td:first-child small{display:block;color:var(--muted);font-size:12px}
+.matrix tr:last-child td{border-bottom:0}
+.matrix .tot{font-weight:600}
+.matrix .later{color:var(--muted)}
+
+/* fit */
+.fit{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1.15fr) 150px minmax(0,1fr);gap:10px;align-items:stretch}
+.box{border:1px solid var(--hair);border-radius:var(--r);padding:16px;background:var(--surface);display:grid;gap:8px;align-content:start}
+.box.main{border:2px solid var(--edge);box-shadow:0 4px 0 var(--edge)}
+.box h3{font-size:16px;font-weight:700}
+.box ul{margin:0;padding-left:18px;display:grid;gap:3px;font-size:14px}
+.link{display:grid;align-content:center;justify-items:center;gap:6px;text-align:center;font-size:12px;color:var(--muted)}
+.link .arr{font-family:var(--mono);font-size:20px;color:var(--ink)}
+.stack{font-size:14px;color:var(--muted)}
+.stack b{color:var(--ink)}
+.reuse-wrap{overflow-x:auto;border:1px solid var(--hair);border-radius:var(--r);background:var(--surface)}
+.reuse{min-width:640px}
+.reuse th,.reuse td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--hair);font-size:14px;vertical-align:top}
+.reuse th{font-size:12px;color:var(--muted);background:var(--sunk);font-weight:600}
+.reuse tr:last-child td{border-bottom:0}
+.reuse code{font-family:var(--mono);font-size:12.5px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.dec{display:grid;gap:12px}
+.dec-item{display:grid;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--hair)}
+.dec-item:last-child{border-bottom:0;padding-bottom:0}
+.dec-item b{font-size:15px}
+.dec-item p{font-size:14px}
+.dec-item .rec{color:var(--forest);font-weight:700}
+.rules{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14.5px}
+.foot{font-size:13px;color:var(--muted);border-top:1px solid var(--hair);padding-top:16px}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:14px;padding:9px 16px;border-radius:999px;z-index:20}
+.copybox{width:100%;min-height:160px;font-family:var(--mono);font-size:12.5px}
+
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat{border-left:0;border-top:1px solid var(--hair)}
+  .stat:nth-child(1),.stat:nth-child(2){border-top:0}
+  .stat:nth-child(2n){border-left:1px solid var(--hair)}
+  .stat.golive{grid-column:1/-1;order:-1;border-left:0;border-bottom:1px solid var(--edge)}
+  .settings,.two{grid-template-columns:minmax(0,1fr)}
+  .fit{grid-template-columns:minmax(0,1fr)}
+  .link{grid-auto-flow:column;justify-content:center}
+  .link .arr{transform:rotate(90deg)}
+}
+@media (max-width:720px){
+  .team-cols{display:none}
+  .member{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 34px;grid-template-areas:"n name name x" ". role avail .";padding-bottom:8px;border-bottom:1px solid var(--hair)}
+  .cal-grid{grid-template-columns:minmax(0,1fr)}
+  .hol-add{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+  .hol-add .btn{grid-column:1/-1}
+  .hol{grid-template-columns:104px minmax(0,1fr) 34px}
+  .stage-head{grid-template-columns:auto minmax(0,1fr)}
+  .stage-when{grid-column:1/-1;text-align:left;justify-items:start}
+  .mods-head{display:none}
+  .mod{grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr);grid-template-areas:"name name name" "status effort owner";row-gap:8px}
+}
+</style>
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="hero-top">
+      <span class="eyebrow">EyeLevel Growth Studio · Development team · Build plan</span>
+      <span class="savepill" id="savepill" data-s="connecting" role="status"><i></i><span id="savetext">Connecting…</span></span>
+    </div>
+    <h1 class="appname" id="h1name">Dev Hub</h1>
+    <p class="lede">One app for every website and application the development team builds. Projects, tasks, sprints, code, releases, bugs and launches all live in one place. Version 1 starts from the project and task features Flowzen already has, so the team copies working code instead of rewriting it.</p>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <section id="team">
+    <div class="sec-head">
+      <div>
+        <h2>Team and calendar</h2>
+        <p class="sub">Add your developers by name, set how much of their time goes to this build, and adjust the start date and holidays. Every date on this page moves with your changes.</p>
+      </div>
+    </div>
+    <div class="banner" id="modebanner" hidden></div>
+    <div class="settings">
+      <div class="panel">
+        <h3>Developers</h3>
+        <div class="team-cols"><span></span><span>Name</span><span>Role</span><span>Time on this build</span><span></span></div>
+        <div class="team-list" id="teamlist"></div>
+        <div class="team-foot">
+          <button class="btn" type="button" data-act="add-member" id="addmember">Add developer</button>
+          <span class="muted" id="teamcount" style="font-size:13px"></span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Calendar</h3>
+        <div class="cal-grid">
+          <label class="f" for="appname-in">App name
+            <input id="appname-in" type="text" maxlength="40" autocomplete="off">
+          </label>
+          <label class="f" for="start-in">Build starts
+            <input id="start-in" type="date">
+          </label>
+          <label class="f" for="workweek-in">Work week
+            <select id="workweek-in"><option value="5">Monday to Friday</option><option value="6">Monday to Saturday</option></select>
+          </label>
+          <label class="f" for="focus-in">Focus time <small>share of the day spent building</small>
+            <select id="focus-in"><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%</option></select>
+          </label>
+          <label class="f" for="buffer-in">Safety buffer <small>extra time for surprises</small>
+            <select id="buffer-in"><option value="0">None</option><option value="10">10%</option><option value="15">15%</option><option value="20">20%</option><option value="30">30%</option></select>
+          </label>
+        </div>
+        <h3 style="margin-top:4px">Holidays</h3>
+        <div class="hol-list" id="hollist"></div>
+        <div class="hol-add">
+          <input id="hol-date" type="date" aria-label="Holiday date">
+          <input id="hol-label" type="text" placeholder="Name, e.g. Diwali" maxlength="60" aria-label="Holiday name">
+          <button class="btn ghost" type="button" data-act="add-holiday" id="addhol">Add</button>
+        </div>
+        <p class="how">How dates are worked out: every piece of work has an estimate in dev-days and one owner. Work is shared out so nobody is overloaded, and matched to roles where it can be. Work outside someone's role counts 25% longer. A stage lasts as long as its busiest person needs, after focus time and buffer, then ends on the last working day of that week with a demo. Kickoff and Pilot have a fixed two weeks. Check the holiday list against your office calendar. Festival dates marked "may move" depend on the moon.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="timeline">
+    <div class="sec-head">
+      <div>
+        <h2>Timeline</h2>
+        <p class="sub">Ten stages, one after another. Each ends with a demo on staging and a sign-off before the next starts.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" type="button" data-act="copy" id="copybtn">Copy dates as text</button>
+      </div>
+    </div>
+    <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
+    <div class="legend">
+      <span><i class="sw fixed"></i>Fixed length</span>
+      <span><i class="sw"></i>Build stage, length set by the team</span>
+      <span><i class="sw later"></i>After launch</span>
+      <span><i class="dia" style="position:static;transform:rotate(45deg);display:inline-block;width:10px;height:10px"></i>Milestone</span>
+    </div>
+    <div class="milestones" id="milestones"></div>
+    <div id="copyfallback" hidden></div>
+  </section>
+
+  <section id="stages">
+    <div class="sec-head">
+      <div>
+        <h2>Stages and what gets built</h2>
+        <p class="sub">"From Flowzen" means the code already exists and gets copied over and trimmed. "New" is built fresh for the development team. Change an estimate or pick an owner and the dates update. Mark progress as work moves.</p>
+      </div>
+    </div>
+    <div class="stages" id="stagelist"></div>
+  </section>
+
+  <section id="people">
+    <div class="sec-head">
+      <div>
+        <h2>Who does what</h2>
+        <p class="sub">Dev-days each person carries in each stage, before buffer. Work outside someone's role counts 25% longer. Darker cells mean that person is busier, and bold marks the person who sets the stage length.</p>
+      </div>
+    </div>
+    <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
+  </section>
+
+  <section id="flowzen">
+    <div class="sec-head">
+      <div>
+        <h2>How it fits with Flowzen</h2>
+        <p class="sub">Flowzen keeps running the business side. <span class="appname">Dev Hub</span> runs the build side. They share one login and one list of clients, so nobody types a client or a person in twice.</p>
+      </div>
+    </div>
+    <div class="fit">
+      <div class="box">
+        <h3>Flowzen</h3>
+        <ul><li>Clients and contacts</li><li>Proposals and pipeline</li><li>Retainers, invoices, payments</li><li>People and departments</li></ul>
+      </div>
+      <div class="link"><span class="arr">⇄</span><span>Sign in with Flowzen<br>API v1: clients, projects, people</span></div>
+      <div class="box main">
+        <h3 class="appname">Dev Hub</h3>
+        <ul><li>Projects with build phases and dates</li><li>Tasks, sprints, My Work</li><li>Repos, pull requests, releases</li><li>Bugs, QA and launch checklists</li><li>Environments, domains, logins</li></ul>
+      </div>
+      <div class="link"><span class="arr">⇄</span><span>Webhooks<br>GitHub, hosting, email, push</span></div>
+      <div class="box">
+        <h3>Outside tools</h3>
+        <ul><li>GitHub repos and pull requests</li><li>Vercel or VPS deploys</li><li>Email digests</li><li>Phone push notifications</li></ul>
+      </div>
+    </div>
+    <p class="stack"><b>Stack, same as Flowzen:</b> Next.js 16, React 19, Tailwind 4, Express API, Prisma 6 with PostgreSQL 16, Redis 7 with BullMQ, Docker, Vitest and Playwright. Anyone on the team can move between both apps.</p>
+    <div class="reuse-wrap">
+      <table class="reuse">
+        <thead><tr><th style="width:44%">Flowzen part</th><th>What <span class="appname">Dev Hub</span> does with it</th></tr></thead>
+        <tbody>
+          <tr><td><code>routes/tasks.ts</code>, task drawer, review rounds, repeats</td><td>Copy as is: one owner, due date, waiting-on, submit-for-review, repeating tasks</td></tr>
+          <tr><td><code>routes/projects.ts</code>, project page</td><td>Copy, then remove money fields (quoted value, GST, billing milestones). Add build phases.</td></tr>
+          <tr><td>My Work, Live Work, All Work pages</td><td>Copy. My Work stays the daily screen for every developer.</td></tr>
+          <tr><td><code>routes/credentials.ts</code> (encrypted Logins with access log)</td><td>Copy as the per-project credentials vault</td></tr>
+          <tr><td>Notifications, push, search, calendar</td><td>Copy</td></tr>
+          <tr><td>Allocations, departments, weekly brief</td><td>Copy and reshape into team load and the weekly delivery email</td></tr>
+          <tr><td><code>routes/oauth.ts</code>, <code>routes/apiV1.ts</code></td><td>Use as they are: "Sign in with Flowzen" and reading clients and projects</td></tr>
+          <tr><td>Pipeline, proposals, retainers, invoices, costs, assets, outreach</td><td>Leave out. They stay in Flowzen.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <div class="two">
+      <div class="panel">
+        <h2 style="font-size:22px">Decide in week 1</h2>
+        <div class="dec">
+          <div class="dec-item"><b>How does the team log in?</b><p><span class="rec">Recommended:</span> Sign in with Flowzen. Flowzen already runs its own sign-in server for the Claude and ChatGPT connectors. One account per person, and a leaver is removed in one place.</p></div>
+          <div class="dec-item"><b>Where do client and project records live?</b><p><span class="rec">Recommended:</span> in Flowzen. <span class="appname">Dev Hub</span> reads clients, projects and people through Flowzen's API with a key. Money stays in Flowzen only.</p></div>
+          <div class="dec-item"><b>Shared database or its own?</b><p><span class="rec">Recommended:</span> its own PostgreSQL database and container, so trouble in one app cannot stop the other. Flowzen's own notes warn that a full disk on one server also stops Postgres.</p></div>
+          <div class="dec-item"><b>GitHub access</b><p><span class="rec">Recommended:</span> one GitHub App on the eyeleveltech organisation with read access to repos and pull requests, plus webhooks for PR and deploy events.</p></div>
+          <div class="dec-item"><b>Which Flowzen version do we copy?</b><p><span class="rec">Recommended:</span> tag the current main branch (last commit 12 Nov 2026) as the starting point. One person carries useful Flowzen fixes across once a week.</p></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 style="font-size:22px">What could move the dates</h2>
+        <div class="dec">
+          <div class="dec-item"><b>Developers get pulled onto client work</b><p>Set each person's real time on this build above and the dates update. Keep at least two people on it full time.</p></div>
+          <div class="dec-item"><b>New ideas arrive mid-build</b><p>The version 1 list locks at spec sign-off at the end of S0. Anything new goes to S9.</p></div>
+          <div class="dec-item"><b>GitHub and deploy links take longer than planned</b><p>They sit in S4 with buffer. Fallback: ship manual links first and add automation after.</p></div>
+          <div class="dec-item"><b>Christmas to Pongal attendance is low</b><p>Holidays are already in the calendar. If many people take leave, lower their time on this build for that stretch.</p></div>
+          <div class="dec-item"><b>Flowzen keeps changing while we copy from it</b><p>Copy from a tagged commit and port fixes on a fixed weekly slot, not ad hoc.</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 style="font-size:22px">House rules carried over from Flowzen</h2>
+      <ul class="rules">
+        <li>Every task has one owner and one due date.</li>
+        <li>Status is worked out from dates and checklists, never typed in by hand.</li>
+        <li>Nothing is entered twice. Clients and people come from Flowzen.</li>
+        <li>No timesheets. Due dates are how work is tracked, as already decided for Flowzen.</li>
+        <li>A smaller app that is finished beats a bigger one that is 80% done.</li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="foot">Plan prepared on 16 Nov 2026 from the Flowzen codebase as of its 12 Nov commit. Estimates assume the team works with Claude Code and copies Flowzen code where marked, rather than rewriting it. <button class="btn ghost danger" type="button" data-act="reset" id="resetbtn" style="margin-left:8px">Reset plan to defaults</button></p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- plan data and scheduling (pure) ---------- */
+const STAGES = [
+  { id:'s0', code:'S0', kind:'fixed', fixedDays:10, name:'Kickoff and discovery',
+    goal:'Agree exactly what gets built before anyone writes code.',
+    doneWhen:'Spec, glossary and wireframes are signed off, and the staging server is live.',
+    milestone:'Spec signed off',
+    modules:[
+      {id:'m01', name:'Requirements workshop and glossary: one word, one meaning', effort:3, skill:'lead', src:'new'},
+      {id:'m02', name:'Flowzen code audit: what we copy, what we leave out', effort:3, skill:'lead', src:'reuse'},
+      {id:'m03', name:'Data model and API contract', effort:4, skill:'be', src:'new'},
+      {id:'m04', name:'Wireframes for the 8 core screens', effort:5, skill:'fe', src:'new'},
+      {id:'m05', name:'Repo, CI pipeline and staging server', effort:3, skill:'be', src:'reuse'},
+      {id:'m06', name:'Login decision: Sign in with Flowzen or separate accounts', effort:1, skill:'lead', src:'new'}
+    ]},
+  { id:'s1', code:'S1', kind:'build', name:'Foundation',
+    goal:'A working, deployable empty app the team can log in to.',
+    doneWhen:'The team logs in on staging, roles work, and every deploy goes through CI.',
+    modules:[
+      {id:'m11', name:'New monorepo from Flowzen (web, API, shared) with CRM and money removed', effort:4, skill:'be', src:'reuse'},
+      {id:'m12', name:'Login, invites and roles: Admin, Lead, Developer, QA', effort:5, skill:'be', src:'reuse'},
+      {id:'m13', name:'Team members with skills and availability', effort:3, skill:'any', src:'reuse'},
+      {id:'m14', name:'App shell, navigation, command palette, light and dark theme', effort:4, skill:'fe', src:'reuse'},
+      {id:'m15', name:'Deploys: Docker, staging and production, daily backups', effort:3, skill:'be', src:'reuse'},
+      {id:'m16', name:'Activity log and audit trail', effort:3, skill:'be', src:'reuse'}
+    ]},
+  { id:'s2', code:'S2', kind:'build', name:'Projects and tasks',
+    goal:'Everything Flowzen does for projects and tasks, focused on development work.',
+    doneWhen:'Every developer plans the day from My Work, and the rest of this build is tracked inside the app itself.',
+    milestone:'Alpha: the team runs this build in the app',
+    modules:[
+      {id:'m21', name:'Clients and projects, synced from Flowzen so nothing is typed twice', effort:6, skill:'be', src:'reuse'},
+      {id:'m22', name:'Project page: overview, team, phases, links', effort:5, skill:'fe', src:'reuse'},
+      {id:'m23', name:'Tasks: one owner, due date, priority, waiting-on', effort:6, skill:'any', src:'reuse'},
+      {id:'m24', name:'My Work daily screen, Live Work and All Work boards', effort:6, skill:'fe', src:'reuse'},
+      {id:'m25', name:'Review rounds (submit a link, approve or send back) and repeating tasks', effort:4, skill:'be', src:'reuse'},
+      {id:'m26', name:'Notifications (in-app, email digest, push) and global search', effort:5, skill:'be', src:'reuse'},
+      {id:'m27', name:'Calendar and deadline view', effort:3, skill:'fe', src:'reuse'}
+    ]},
+  { id:'s3', code:'S3', kind:'build', name:'Development workflow',
+    goal:'Every app and website follows the same path from brief to launch, with dates.',
+    doneWhen:'A new website project gets its full phase plan with dates from a template in under 5 minutes.',
+    modules:[
+      {id:'m31', name:'Project templates (Website, Web app, Mobile app, Maintenance) that create phases with dates', effort:6, skill:'be', src:'new'},
+      {id:'m32', name:'Phase gates and sign-off: Discovery, Design, Build, QA, UAT, Launch, Support', effort:4, skill:'any', src:'new'},
+      {id:'m33', name:'Backlog and 2-week sprints: plan, board, carry-over', effort:7, skill:'fe', src:'new'},
+      {id:'m34', name:'Estimates in dev-days and a capacity view per person, with no timesheets', effort:5, skill:'any', src:'new'},
+      {id:'m35', name:'Roadmap view across all projects', effort:5, skill:'fe', src:'new'}
+    ]},
+  { id:'s4', code:'S4', kind:'build', name:'Code and delivery',
+    goal:'Code, environments and releases sit next to the work they belong to.',
+    doneWhen:'Any project shows its repo, open pull requests, live URLs, last deploy and logins on one screen.',
+    modules:[
+      {id:'m41', name:'GitHub link: repos per project, branches and PRs matched by task key (DEV-123)', effort:7, skill:'be', src:'new'},
+      {id:'m42', name:'PR status on task cards; a task moves to In Review when its PR opens', effort:3, skill:'any', src:'new'},
+      {id:'m43', name:'Environments per project: dev, staging and production URLs, hosting, server notes', effort:3, skill:'any', src:'new'},
+      {id:'m44', name:'Deploy log and releases: version, notes, who deployed, from webhooks', effort:5, skill:'be', src:'new'},
+      {id:'m45', name:'Domains, hosting and SSL expiry tracker with renewal alerts', effort:4, skill:'be', src:'new'},
+      {id:'m46', name:'Project credentials vault (Flowzen’s encrypted Logins with access log)', effort:3, skill:'be', src:'reuse'}
+    ]},
+  { id:'s5', code:'S5', kind:'build', name:'Quality and handover',
+    goal:'Nothing launches without passing QA, and every project can be handed over.',
+    doneWhen:'A project cannot be marked Launched until its pre-launch checklist passes.',
+    modules:[
+      {id:'m51', name:'Bug tracker: severity, steps to reproduce, environment, screenshot link', effort:6, skill:'any', src:'new'},
+      {id:'m52', name:'QA test cases and checklists per project template', effort:4, skill:'qa', src:'new'},
+      {id:'m53', name:'Pre-launch checklist: SEO, speed, forms, analytics, SSL, backups, accessibility', effort:3, skill:'qa', src:'new'},
+      {id:'m54', name:'Client UAT feedback list, entered by the team (the client portal comes in S9)', effort:3, skill:'fe', src:'new'},
+      {id:'m55', name:'Project wiki and handover docs: setup, architecture, where the logins live', effort:5, skill:'fe', src:'new'}
+    ]},
+  { id:'s6', code:'S6', kind:'build', name:'Dashboards and reports',
+    goal:'Anyone can see what is late, who is overloaded and what shipped, without asking.',
+    doneWhen:'The owner reads delivery status for every project from one screen and one weekly email.',
+    milestone:'Beta: feature complete',
+    modules:[
+      {id:'m61', name:'Delivery dashboard: each project on track, at risk or late, worked out from dates', effort:5, skill:'fe', src:'new'},
+      {id:'m62', name:'Team load: who is overloaded and who is free this week and next', effort:3, skill:'fe', src:'reuse'},
+      {id:'m63', name:'Bug, release and sprint reports', effort:3, skill:'any', src:'new'},
+      {id:'m64', name:'Weekly delivery brief email to the owner', effort:3, skill:'be', src:'reuse'}
+    ]},
+  { id:'s7', code:'S7', kind:'build', name:'Hardening',
+    goal:'Make it safe and fast enough to trust with live client work.',
+    doneWhen:'Core flows pass end-to-end tests and the security review has no open high-severity items.',
+    modules:[
+      {id:'m71', name:'Automated tests: unit and Playwright end-to-end on the core flows', effort:6, skill:'qa', src:'reuse'},
+      {id:'m72', name:'Security review: roles, project access, credentials, rate limits', effort:3, skill:'be', src:'new'},
+      {id:'m73', name:'Speed and phone pass, installable as an app (PWA)', effort:3, skill:'fe', src:'new'},
+      {id:'m74', name:'Move live projects in from Flowzen and current trackers', effort:3, skill:'any', src:'new'}
+    ]},
+  { id:'s8', code:'S8', kind:'fixed', fixedDays:10, name:'Pilot and go-live',
+    goal:'Run two real client projects in the app before everyone moves over.',
+    doneWhen:'Both pilot projects run fully in the app for two weeks with no blocking bugs.',
+    milestone:'Go-live',
+    modules:[
+      {id:'m81', name:'Pilot on 2 live client projects', effort:4, skill:'lead', src:'new'},
+      {id:'m82', name:'Daily feedback triage and fixes', effort:6, skill:'any', src:'new'},
+      {id:'m83', name:'Team training: one hour per role, plus a short how-to page', effort:2, skill:'lead', src:'new'},
+      {id:'m84', name:'Go or no-go review and production launch', effort:1, skill:'lead', src:'new'}
+    ]},
+  { id:'s9', code:'S9', kind:'later', name:'After launch: version 2',
+    goal:'What comes once version 1 is in daily use.',
+    doneWhen:'Clients follow progress and report bugs without email or WhatsApp threads.',
+    milestone:'Version 2 released',
+    modules:[
+      {id:'m91', name:'Client portal: progress, approvals and bug reports from clients', effort:10, skill:'any', src:'new'},
+      {id:'m92', name:'AI assistant: sprint summaries, release-note drafts, bug triage (rules first, AI second)', effort:6, skill:'be', src:'reuse'},
+      {id:'m93', name:'Uptime and error monitoring for launched sites', effort:5, skill:'be', src:'new'},
+      {id:'m94', name:'Figma and design file links on tasks', effort:2, skill:'fe', src:'new'}
+    ]}
+];
+STAGES.forEach(s=>s.modules.forEach((m,i)=>{m.order=i;m.stage=s.id;}));
+
+const ROLES = ['Tech lead','Full-stack','Backend','Frontend','QA'];
+const ELIG = {'Tech lead':['lead','be','fe','qa','any'],'Full-stack':['be','fe','qa','any'],'Backend':['be','any'],'Frontend':['fe','any'],'QA':['qa','any']};
+const EXACT = {'Tech lead':'lead','Backend':'be','Frontend':'fe','QA':'qa'};
+const OUTSIDE = 1.25; /* work outside someone's role takes 25% longer */
+const AVAILS = [[100,'Full time'],[75,'75%'],[50,'Half time'],[25,'25%'],[0,'On leave']];
+
+const DEFAULTS = {
+  appName:'Dev Hub',
+  start:'2026-11-23',
+  workweek:5,
+  focus:80,
+  buffer:10,
+  team:[
+    {id:'d1',name:'',role:'Tech lead',avail:100},
+    {id:'d2',name:'',role:'Backend',avail:100},
+    {id:'d3',name:'',role:'Backend',avail:100},
+    {id:'d4',name:'',role:'Frontend',avail:100},
+    {id:'d5',name:'',role:'Full-stack',avail:100}
+  ],
+  holidays:[
+    {date:'2026-12-25',label:'Christmas'},
+    {date:'2027-01-01',label:'New Year'},
+    {date:'2027-01-15',label:'Pongal'},
+    {date:'2027-01-16',label:'Thiruvalluvar Day'},
+    {date:'2027-01-26',label:'Republic Day'},
+    {date:'2027-03-10',label:'Ramzan (may move)'},
+    {date:'2027-03-26',label:'Good Friday'},
+    {date:'2027-04-14',label:'Tamil New Year'},
+    {date:'2027-05-17',label:'Bakrid (may move)'}
+  ],
+  assign:{}, effort:{}, status:{}
+};
+
+const DAY = 86400000;
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function parseISO(s){const p=s.split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2]);}
+function toISO(t){return new Date(t).toISOString().slice(0,10);}
+function dow(t){return new Date(t).getUTCDay();}
+function fmtLong(t){const d=new Date(t);return WD[d.getUTCDay()]+' '+d.getUTCDate()+' '+MON[d.getUTCMonth()]+' '+d.getUTCFullYear();}
+function fmtMid(t){const d=new Date(t);return WD[d.getUTCDay()]+' '+d.getUTCDate()+' '+MON[d.getUTCMonth()];}
+function fmtShort(t){const d=new Date(t);return d.getUTCDate()+' '+MON[d.getUTCMonth()];}
+function fmtRange(a,b){const ya=new Date(a).getUTCFullYear(),yb=new Date(b).getUTCFullYear();return ya===yb?fmtMid(a)+' – '+fmtLong(b):fmtLong(a)+' – '+fmtLong(b);}
+function mondayOf(t){return t-((dow(t)+6)%7)*DAY;}
+
+function normalize(d){
+  const o=clone(DEFAULTS);
+  if(!d||typeof d!=='object') return o;
+  if(typeof d.appName==='string') o.appName=d.appName.slice(0,40);
+  if(typeof d.start==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.start)) o.start=d.start;
+  if(d.workweek===5||d.workweek===6) o.workweek=d.workweek;
+  if(Number.isFinite(d.focus)) o.focus=clamp(d.focus,10,100);
+  if(Number.isFinite(d.buffer)) o.buffer=clamp(d.buffer,0,100);
+  if(Array.isArray(d.team)) o.team=d.team.filter(m=>m&&typeof m.id==='string').slice(0,40).map(m=>({
+    id:m.id, name:typeof m.name==='string'?m.name.slice(0,60):'',
+    role:ROLES.includes(m.role)?m.role:'Full-stack',
+    avail:Number.isFinite(m.avail)?clamp(m.avail,0,100):100}));
+  if(Array.isArray(d.holidays)) o.holidays=d.holidays.filter(h=>h&&typeof h.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(h.date)).slice(0,80)
+    .map(h=>({date:h.date,label:typeof h.label==='string'?h.label.slice(0,60):''}));
+  for(const k of ['assign','effort','status']) if(d[k]&&typeof d[k]==='object'&&!Array.isArray(d[k])) o[k]=Object.assign({},d[k]);
+  return o;
+}
+function effortOf(cfg,m){const v=cfg.effort[m.id];return (Number.isFinite(v)&&v>0)?v:m.effort;}
+function displayName(cfg,id){const i=cfg.team.findIndex(t=>t.id===id);if(i<0) return 'Unassigned';const n=(cfg.team[i].name||'').trim();return n||('Developer '+(i+1));}
+
+function schedule(cfg){
+  const hol=new Set(cfg.holidays.map(h=>h.date));
+  const isW=t=>{const w=dow(t);if(w===0) return false;if(w===6&&cfg.workweek<6) return false;return !hol.has(toISO(t));};
+  const nextWork=t=>{let g=0;while(!isW(t)&&g++<400) t+=DAY;return t;};
+  const nthWork=(t,n)=>{let c=0,g=0;while(g++<5000){if(isW(t)){c++;if(c>=n) return t;}t+=DAY;}return t;};
+  const weekEnd=t=>{const toSun=(7-dow(t))%7;let best=t;for(let i=1;i<=toSun;i++){const x=t+i*DAY;if(isW(x)) best=x;}return best;};
+  const countWork=(a,b)=>{let c=0;for(let t=a;t<=b;t+=DAY) if(isW(t)) c++;return c;};
+  const focus=clamp(cfg.focus,10,100)/100, buf=1+clamp(cfg.buffer,0,100)/100;
+  let team=cfg.team.filter(m=>m.avail>0);
+  const virtual=team.length===0;
+  if(virtual) team=[{id:'_v',name:'',role:'Full-stack',avail:100}];
+  let cur=nextWork(parseISO(cfg.start));
+  const out=[];
+  for(const st of STAGES){
+    const mods=st.modules.map(m=>Object.assign({},m,{e:effortOf(cfg,m)}));
+    const fits=(t,m)=>(ELIG[t.role]||ELIG['Full-stack']).includes(m.skill);
+    const costFor=(t,m)=>fits(t,m)?m.e:m.e*OUTSIDE;
+    const byId={};team.forEach(t=>byId[t.id]=t);
+    const manual=[],auto=[];
+    for(const m of mods){const a=cfg.assign[m.id];if(a&&byId[a]) manual.push(m);else auto.push(m);}
+    auto.forEach(m=>{m.nc=team.filter(t=>fits(t,m)).length||team.length;});
+    const share=(list)=>{
+      const loads={},owner={};team.forEach(t=>loads[t.id]=0);
+      for(const m of manual){const a=cfg.assign[m.id];owner[m.id]=a;loads[a]+=costFor(byId[a],m);}
+      for(const m of list){
+        let best=null,bs=Infinity,bc=0;
+        for(const c of team){
+          const ok=fits(c,m),cost=costFor(c,m);
+          const tie=(EXACT[c.role]===m.skill?0:0.001)+(c.role==='Tech lead'&&m.skill!=='lead'?0.002:0)+(ok?0:0.003);
+          const sc=(loads[c.id]+cost)/(c.avail/100)+tie;
+          if(sc<bs){bs=sc;best=c;bc=cost;}
+        }
+        owner[m.id]=best.id;loads[best.id]+=bc;
+      }
+      let span=0;team.forEach(t=>{span=Math.max(span,loads[t.id]/(t.avail/100));});
+      return {loads,owner,span};
+    };
+    const a1=share(auto.slice().sort((a,b)=>b.e-a.e||a.nc-b.nc||a.order-b.order));
+    const a2=share(auto.slice().sort((a,b)=>a.nc-b.nc||b.e-a.e||a.order-b.order));
+    const pick=a2.span<a1.span-1e-9?a2:a1;
+    const loads=pick.loads,owner=pick.owner;
+    let need=0,setter=null;
+    for(const t of team){const d=loads[t.id]*buf/((t.avail/100)*focus);if(d>need){need=d;setter=t.id;}}
+    const computed=Math.max(1,Math.ceil(need-1e-9));
+    const days=Math.max(st.fixedDays||0,computed);
+    const start=cur, end=weekEnd(nthWork(start,days));
+    const wd=countWork(start,end);
+    const weeks=Math.round((mondayOf(end)-mondayOf(start))/DAY/7)+1;
+    const total=mods.reduce((s,m)=>s+m.e,0);
+    const doneE=mods.reduce((s,m)=>s+((cfg.status[m.id]==='done')?m.e:0),0);
+    out.push({st,start,end,days,wd,weeks,loads,owner,mods,setter,total,doneE,team,virtual,buf,focus});
+    cur=nextWork(end+DAY);
+  }
+  return out;
+}
+//#DOM
+/* ---------- page ---------- */
+let state=clone(DEFAULTS);
+let docRef=null, readOnly=false, mode='connecting';
+let saveTimer=null, saving=false, dirty=false, retryTimer=null, pendingRemote=null, loadTimer=null;
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function serialize(){return normalize(state);}
+function fmtDays(n){return (Math.round(n*10)/10).toString();}
+
+function setSave(s){
+  mode=s;
+  const map={connecting:'Connecting…',saved:'Saved for the team',saving:'Saving…',local:'Not connected: changes stay on this screen',readonly:'View only: changes stay on this screen',error:'Couldn’t save your last change. Try again.',stale:'Can’t reach the saved plan yet. Showing defaults.'};
+  $('savepill').dataset.s=s;$('savetext').textContent=map[s]||'';
+  const b=$('modebanner');
+  if(s==='readonly'){b.hidden=false;b.textContent='You can view this plan. You can also try changes to see how the dates move, but they are not saved. Ask the owner for Contributor access to edit.';}
+  else if(s==='local'){b.hidden=false;b.textContent='This copy is not connected to the saved plan, so changes only last until you close it. Open it from claude.ai while signed in to save changes for the team.';}
+  else b.hidden=true;
+}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true;},2200);}
+
+function queueSave(){
+  if(!docRef||readOnly){return;}
+  dirty=true;clearTimeout(saveTimer);setSave('saving');
+  saveTimer=setTimeout(flush,700);
+}
+async function flush(){
+  if(saving||!dirty||!docRef) return;
+  saving=true;dirty=false;
+  let retry=false;
+  try{await docRef.set(serialize());if(!dirty) setSave('saved');}
+  catch(e){
+    const code=e&&e.code;
+    if(code==='invalid_argument'){readOnly=true;setSave('readonly');}
+    else if(code==='unavailable'&&!retryTimer){dirty=true;retry=true;retryTimer=setTimeout(()=>{retryTimer=null;flush();},700+Math.random()*900);}
+    else if(code==='quota_exceeded'){setSave('error');toast('The plan store is full. Remove some holidays or overrides and try again.');}
+    else setSave('error');
+  }
+  finally{saving=false;if(dirty&&!retry) flush();}
+}
+function changed(outputsOnly){queueSave();if(outputsOnly) renderOutputs();else renderAll();}
+
+/* ---- rendering ---- */
+function renderAll(){renderNames();renderSettings();renderOutputs();}
+function renderNames(){
+  const n=state.appName.trim()||'Dev Hub';
+  document.querySelectorAll('.appname').forEach(el=>{el.textContent=n;});
+  const a=$('appname-in');if(document.activeElement!==a) a.value=state.appName;
+}
+function renderSettings(){
+  const tl=$('teamlist');
+  tl.innerHTML=state.team.map((m,i)=>`
+    <div class="member" data-id="${esc(m.id)}">
+      <span class="n">${i+1}</span>
+      <input class="nm" type="text" id="nm-${esc(m.id)}" data-f="name" value="${esc(m.name)}" placeholder="Developer ${i+1}" maxlength="60" aria-label="Name of developer ${i+1}">
+      <select class="rl" id="rl-${esc(m.id)}" data-f="role" aria-label="Role">${ROLES.map(r=>`<option${r===m.role?' selected':''}>${r}</option>`).join('')}</select>
+      <select class="av" id="av-${esc(m.id)}" data-f="avail" aria-label="Time on this build">${AVAILS.map(([v,l])=>`<option value="${v}"${v===m.avail?' selected':''}>${l}</option>`).join('')}${AVAILS.some(a=>a[0]===m.avail)?'':`<option value="${m.avail}" selected>${m.avail}%</option>`}</select>
+      <button class="x" type="button" data-act="remove-member" aria-label="Remove ${esc(m.name||('Developer '+(i+1)))}">×</button>
+    </div>`).join('') || '<p class="muted" style="font-size:14px">No developers yet. Add the first one to see real dates.</p>';
+  const active=state.team.filter(m=>m.avail>0);
+  const fte=active.reduce((s,m)=>s+m.avail/100,0);
+  $('teamcount').textContent=state.team.length+' developer'+(state.team.length===1?'':'s')+' · '+fmtDays(fte)+' full-time equivalent';
+  $('start-in').value=state.start;
+  $('workweek-in').value=String(state.workweek);
+  setSel('focus-in',state.focus,v=>v+'%');
+  setSel('buffer-in',state.buffer,v=>v===0?'None':v+'%');
+  const hs=state.holidays.slice().sort((a,b)=>a.date<b.date?-1:1);
+  $('hollist').innerHTML=hs.map(h=>`<div class="hol"><span class="d">${esc(fmtShort(parseISO(h.date))+' '+new Date(parseISO(h.date)).getUTCFullYear())}</span><span>${esc(h.label||'Holiday')}${(dow(parseISO(h.date))===0||(dow(parseISO(h.date))===6&&state.workweek<6))?' <span class="muted" style="font-size:12px">(weekend)</span>':''}</span><button class="x" type="button" data-act="remove-holiday" data-date="${esc(h.date)}" aria-label="Remove ${esc(h.label||'holiday')}">×</button></div>`).join('')||'<p class="muted" style="font-size:14px">No holidays added.</p>';
+}
+function setSel(id,val,label){
+  const s=$(id);
+  if(![...s.options].some(o=>Number(o.value)===val)){const o=document.createElement('option');o.value=String(val);o.textContent=label(val);s.appendChild(o);}
+  s.value=String(val);
+}
+
+let lastSched=null;
+function renderOutputs(){
+  const sc=schedule(state);lastSched=sc;
+  renderStats(sc);renderGantt(sc);renderMilestones(sc);renderStages(sc);renderMatrix(sc);
+}
+function v1(sc){return sc.filter(x=>x.st.kind!=='later');}
+function renderStats(sc){
+  const v=v1(sc);const first=v[0],last=v[v.length-1];
+  const weeks=Math.round((mondayOf(last.end)-mondayOf(first.start))/DAY/7)+1;
+  const effort=v.reduce((s,x)=>s+x.total,0);
+  const fte=state.team.filter(m=>m.avail>0).reduce((s,m)=>s+m.avail/100,0);
+  const done=v.reduce((s,x)=>s+x.doneE,0);
+  $('stats').innerHTML=`
+    <div class="stat"><span class="k">Build starts</span><span class="v">${fmtMid(first.start)}</span><span class="s">${new Date(first.start).getUTCFullYear()}</span></div>
+    <div class="stat golive"><span class="k">Go-live</span><span class="v">${fmtMid(last.end)}</span><span class="s">${new Date(last.end).getUTCFullYear()} · end of S8</span></div>
+    <div class="stat"><span class="k">Build time</span><span class="v">${weeks} weeks</span><span class="s">to go-live</span></div>
+    <div class="stat"><span class="k">Team</span><span class="v">${state.team.length} dev${state.team.length===1?'':'s'}</span><span class="s">${fmtDays(fte)} full-time</span></div>
+    <div class="stat"><span class="k">Version 1 work</span><span class="v">${fmtDays(effort)} days</span><span class="s">${done>0?Math.round(done/effort*100)+'% done':'dev-days, before buffer'}</span></div>`;
+}
+function renderGantt(sc){
+  const now=new Date();const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+  let r0=mondayOf(sc[0].start);
+  if(today<r0&&r0-today<=21*DAY) r0=mondayOf(today);
+  const r1=sc[sc.length-1].end+DAY*3;
+  const span=r1-r0;const pct=t=>((t-r0)/span*100);
+  let months='';
+  let d=new Date(r0);let m=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1);
+  while(m<r1){
+    const left=Math.max(0,pct(m));const nd=new Date(m);const next=Date.UTC(nd.getUTCFullYear(),nd.getUTCMonth()+1,1);
+    const right=Math.min(100,pct(next));
+    if(right-left>2.5) months+=`<div class="g-month" style="left:${left}%;width:${right-left}%">${MON[nd.getUTCMonth()]}${(nd.getUTCMonth()===0||m<=r0)?' '+nd.getUTCFullYear():''}</div>`;
+    m=next;
+  }
+  let weeks='';for(let w=r0;w<r1;w+=7*DAY) weeks+=`<div class="g-week" style="left:${pct(w)}%"></div>`;
+  const todayLine=(today>=r0&&today<=r1)?`<div class="g-today" style="left:${pct(today)}%"><span>Today</span></div>`:'';
+  const labels=sc.map(x=>`<div class="g-row"><b>${x.st.code}</b><span>${esc(x.st.name)}</span></div>`).join('');
+  const rows=sc.map(x=>{
+    const l=pct(x.start),w=Math.max(.6,pct(x.end+DAY)-l);
+    const txt=fmtShort(x.start)+' – '+fmtShort(x.end);
+    const inside=w>11;
+    const cls=x.st.kind==='fixed'?'bar fixed':(x.st.kind==='later'?'bar later':'bar');
+    const dia=x.st.milestone?`<div class="dia" style="left:${pct(x.end+DAY)}%" title="${esc(x.st.milestone)}"></div>`:'';
+    const out=inside?'':`<span class="bar-out" style="left:calc(${l+w}% + ${x.st.milestone?14:6}px)">${txt}</span>`;
+    return `<div class="g-row"><div class="${cls}" style="left:${l}%;width:${w}%" title="${esc(x.st.code+' '+x.st.name+': '+fmtRange(x.start,x.end))}">${inside?txt:''}</div>${dia}${out}</div>`;
+  }).join('');
+  $('gantt').innerHTML=`<div class="g-labels"><div class="g-head"></div>${labels}</div><div class="g-track"><div class="g-head" style="position:relative">${months}</div>${weeks}${todayLine}${rows}</div>`;
+}
+function renderMilestones(sc){
+  const items=sc.filter(x=>x.st.milestone).map(x=>`<div class="ms${x.st.id==='s8'?' key':''}"><span class="d">${fmtLong(x.end)}</span><span class="t">${esc(x.st.milestone)}</span><span class="muted" style="font-size:12px${x.st.id==='s8'?';color:var(--on-lime)':''}">End of ${x.st.code}</span></div>`);
+  $('milestones').innerHTML=items.join('');
+}
+function renderStages(sc){
+  const opts=(x,m)=>{
+    const sel=state.assign[m.id]&&x.loads[state.assign[m.id]]!==undefined?state.assign[m.id]:'';
+    const autoName=x.virtual?'Unassigned':displayName(state,x.owner[m.id]);
+    let h=`<option value=""${sel===''?' selected':''}>Auto: ${esc(autoName)}</option>`;
+    state.team.forEach((t,i)=>{if(t.avail>0) h+=`<option value="${esc(t.id)}"${sel===t.id?' selected':''}>${esc(displayName(state,t.id))}</option>`;});
+    return h;
+  };
+  $('stagelist').innerHTML=sc.map(x=>{
+    const st=x.st;const cls=st.kind==='fixed'?'code fixed':(st.kind==='later'?'code later':'code');
+    const pctDone=x.total?Math.round(x.doneE/x.total*100):0;
+    const reuse=x.mods.filter(m=>m.src==='reuse').length;
+    const lenNote=st.kind==='fixed'?(x.days>st.fixedDays?'longer than the usual 2 weeks for this team':'fixed 2 weeks'):(x.weeks+' week'+(x.weeks===1?'':'s'));
+    const mods=x.mods.map(m=>{
+      const s=state.status[m.id]||'todo';
+      const ov=Number.isFinite(state.effort[m.id]);
+      return `<div class="mod" data-s="${s}" data-mid="${m.id}">
+        <select class="st" id="st-${m.id}" data-f="status" data-s="${s}" aria-label="Status"><option value="todo"${s==='todo'?' selected':''}>Not started</option><option value="doing"${s==='doing'?' selected':''}>In progress</option><option value="done"${s==='done'?' selected':''}>Done</option></select>
+        <div class="nm"><span class="txt">${esc(m.name)}</span><span class="tag ${m.src}">${m.src==='reuse'?'From Flowzen':'New'}</span></div>
+        <input class="ef" id="ef-${m.id}" type="number" min="0.5" max="60" step="0.5" data-f="effort" value="${m.e}" aria-label="Estimate in dev-days"${ov?' title="Changed from '+m.effort+' days"':''} style="${ov?'border-color:var(--forest)':''}">
+        <select class="ow" id="ow-${m.id}" data-f="owner" aria-label="Owner">${opts(x,m)}</select>
+      </div>`;}).join('');
+    return `<article class="stage" id="stage-${st.id}">
+      <div class="stage-head">
+        <div class="${cls}">${st.code}</div>
+        <div class="stage-title"><h3>${esc(st.name)}</h3><p>${esc(st.goal)}</p>
+          <div class="prog" style="margin-top:6px"><span class="track"><span class="fill" style="width:${pctDone}%;display:block"></span></span>${pctDone}% done · ${fmtDays(x.total)} dev-days · ${reuse} of ${x.mods.length} from Flowzen</div>
+        </div>
+        <div class="stage-when"><span class="d">${fmtRange(x.start,x.end)}</span><span class="w">${lenNote} · ${x.wd} working days</span></div>
+      </div>
+      <div class="mods-head"><span>Status</span><span>What gets built</span><span>Dev-days</span><span>Owner</span></div>
+      ${mods}
+      <div class="stage-foot"><span><b>Done when:</b> ${esc(st.doneWhen)}</span><span class="mono" style="font-size:13px">${st.kind==='later'?'Release':'Demo'} ${fmtMid(x.end)}</span></div>
+    </article>`;
+  }).join('');
+}
+function renderMatrix(sc){
+  const team=state.team;
+  const head=`<thead><tr><th>Developer</th>${sc.map(x=>`<th class="${x.st.kind==='later'?'later':''}" title="${esc(x.st.name)}">${x.st.code}</th>`).join('')}<th>Version 1</th></tr></thead>`;
+  if(!team.length){$('matrix').innerHTML=head+`<tbody><tr><td colspan="${sc.length+2}">Add developers to see who carries what.</td></tr></tbody>`;return;}
+  const body=team.map((t,i)=>{
+    let tot=0;
+    const cells=sc.map(x=>{
+      const l=x.loads[t.id];
+      if(!l) return `<td class="${x.st.kind==='later'?'later':''}">·</td>`;
+      if(x.st.kind!=='later') tot+=l;
+      const util=Math.min(1,(l*x.buf/((t.avail/100)*x.focus))/Math.max(1,x.wd));
+      const a=(0.08+util*0.5).toFixed(2);
+      const strong=x.setter===t.id;
+      return `<td class="${x.st.kind==='later'?'later':''}" style="background:rgba(var(--shade),${a});${strong?'font-weight:600':''}" title="${esc(displayName(state,t.id))}: ${fmtDays(l)} dev-days in ${x.st.code}${strong?', sets the stage length':''}">${fmtDays(l)}</td>`;
+    }).join('');
+    return `<tr><td>${esc(displayName(state,t.id))}<small>${esc(t.role)} · ${t.avail===0?'on leave':t.avail+'%'}</small></td>${cells}<td class="tot">${t.avail>0?fmtDays(tot):'–'}</td></tr>`;
+  }).join('');
+  $('matrix').innerHTML=head+`<tbody>${body}</tbody>`;
+}
+
+function planText(){
+  const sc=lastSched||schedule(state);const v=v1(sc);const last=v[v.length-1];
+  const names=state.team.map((t,i)=>displayName(state,t.id)+' ('+t.role+')').join(', ');
+  const lines=[`${state.appName||'Dev Hub'} build plan`,`Team: ${names||'none yet'}`,`Starts ${fmtLong(sc[0].start)}. Go-live ${fmtLong(last.end)}.`,''];
+  sc.forEach(x=>{lines.push(`${x.st.code} ${x.st.name}: ${fmtRange(x.start,x.end)}${x.st.milestone?'  → '+x.st.milestone:''}`);});
+  return lines.join('\n');
+}
+
+/* ---- events ---- */
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='appname-in'){state.appName=el.value;renderNames();queueSave();return;}
+  if(el.dataset.f==='name'){const row=el.closest('.member');const m=state.team.find(t=>t.id===row.dataset.id);if(m){m.name=el.value;changed(true);}}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;const f=el.dataset.f;
+  if(f==='role'||f==='avail'){
+    const row=el.closest('.member');const m=state.team.find(t=>t.id===row.dataset.id);if(!m) return;
+    if(f==='role') m.role=el.value;else m.avail=Number(el.value);
+    changed(false);return;
+  }
+  if(f==='status'||f==='effort'||f==='owner'){
+    const id=el.closest('.mod').dataset.mid;
+    if(f==='status'){if(el.value==='todo') delete state.status[id];else state.status[id]=el.value;}
+    if(f==='effort'){
+      const mod=STAGES.flatMap(s=>s.modules).find(m=>m.id===id);
+      const v=Math.round(parseFloat(el.value)*2)/2;
+      if(!Number.isFinite(v)||v<=0||v===mod.effort) delete state.effort[id];else state.effort[id]=clamp(v,0.5,60);
+    }
+    if(f==='owner'){if(el.value) state.assign[id]=el.value;else delete state.assign[id];}
+    changed(true);return;
+  }
+  if(el.id==='start-in'){if(/^\d{4}-\d{2}-\d{2}$/.test(el.value)){state.start=el.value;changed(true);}else el.value=state.start;return;}
+  if(el.id==='workweek-in'){state.workweek=Number(el.value);changed(false);return;}
+  if(el.id==='focus-in'){state.focus=Number(el.value);changed(true);return;}
+  if(el.id==='buffer-in'){state.buffer=Number(el.value);changed(true);return;}
+});
+let resetArmed=false;
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-act]');if(!b) return;
+  const act=b.dataset.act;
+  if(act==='add-member'){
+    const id='d'+Date.now().toString(36)+Math.floor(Math.random()*1e3);
+    state.team.push({id,name:'',role:'Full-stack',avail:100});changed(false);
+    const inp=document.getElementById('nm-'+id);if(inp) inp.focus();return;
+  }
+  if(act==='remove-member'){
+    const id=b.closest('.member').dataset.id;
+    state.team=state.team.filter(t=>t.id!==id);
+    Object.keys(state.assign).forEach(k=>{if(state.assign[k]===id) delete state.assign[k];});
+    changed(false);return;
+  }
+  if(act==='add-holiday'){
+    const d=$('hol-date').value,l=$('hol-label').value.trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){toast('Pick a date for the holiday first.');$('hol-date').focus();return;}
+    if(state.holidays.some(h=>h.date===d)){toast('That date is already a holiday.');return;}
+    state.holidays.push({date:d,label:l||'Holiday'});$('hol-date').value='';$('hol-label').value='';changed(false);return;
+  }
+  if(act==='remove-holiday'){state.holidays=state.holidays.filter(h=>h.date!==b.dataset.date);changed(false);return;}
+  if(act==='copy'){
+    const text=planText();
+    try{await navigator.clipboard.writeText(text);toast('Dates copied. Paste them into chat or email.');}
+    catch(err){const fb=$('copyfallback');fb.hidden=false;fb.innerHTML='<p class="muted" style="font-size:13px;margin-bottom:6px">Copying was blocked here. Select the text below and copy it.</p><textarea class="copybox" id="copytext" readonly></textarea>';const ta=$('copytext');ta.value=text;ta.focus();ta.select();}
+    return;
+  }
+  if(act==='reset'){
+    if(!resetArmed){resetArmed=true;b.textContent='Click again to reset everything';setTimeout(()=>{resetArmed=false;b.textContent='Reset plan to defaults';},4000);return;}
+    resetArmed=false;b.textContent='Reset plan to defaults';state=clone(DEFAULTS);changed(false);toast('Plan reset to defaults.');
+  }
+});
+document.addEventListener('focusout',()=>{
+  setTimeout(()=>{if(pendingRemote&&!editing()){state=pendingRemote;pendingRemote=null;renderAll();}},0);
+});
+function editing(){const a=document.activeElement;return !!(a&&a.closest&&a.closest('#team')&&(a.tagName==='INPUT'));}
+
+/* ---- boot ---- */
+renderAll();setSave('connecting');
+(async()=>{
+  const c=window.claude;
+  if(!c||typeof c.use!=='function'){setSave('local');return;}
+  let db=null,user=null;
+  try{[db,user]=await Promise.all([c.use('db'),c.use('user')]);}catch(e){}
+  if(!db){setSave('local');return;}
+  if(user){try{const w=await user.can('data.write');if(w===false) readOnly=true;}catch(e){}}
+  docRef=db.doc('plan/config');
+  loadTimer=setTimeout(()=>{if(mode==='connecting') setSave('stale');},10000);
+  docRef.onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(loadTimer);if(mode==='connecting'||mode==='stale') setSave(readOnly?'readonly':'saved');}
+    if(snap.metadata.hasPendingWrites||!snap.exists) return;
+    const data=normalize(snap.data());
+    if(JSON.stringify(data)===JSON.stringify(serialize())) return;
+    if(dirty||saving) return;
+    if(editing()){pendingRemote=data;return;}
+    state=data;renderAll();
+  },err=>{clearTimeout(loadTimer);setSave(err&&err.code==='revoked'?'local':'stale');});
+})();
+</script>
+</body>
+</html>
