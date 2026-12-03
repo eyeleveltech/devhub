@@ -1,0 +1,17 @@
+{
+  "name": "devhub",
+  "private": true,
+  "packageManager": "pnpm@11.21.0",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "dev": "pnpm --filter @devhub/web dev",
+    "build": "pnpm --filter @devhub/web build",
+    "start": "pnpm --filter @devhub/web start",
+    "typecheck": "pnpm --filter @devhub/web typecheck",
+    "test": "pnpm --filter @devhub/web test",
+    "prepare:kit": "pnpm --filter @devhub/web prepare:kit",
+    "validate:plan": "pnpm --filter @devhub/web validate:plan",
+    "format:export": "pnpm --filter @devhub/web format:export",
+    "test:docker": "pnpm --filter @devhub/web exec node scripts/ci-docker-smoke.mjs"
+  }
+}

@@ -1,5 +1,5 @@
 @echo off
-cd /d "%~dp0dev-hub"
+cd /d "%~dp0"
 echo Preparing Dev Hub for local use...
 call pnpm build
 if errorlevel 1 (

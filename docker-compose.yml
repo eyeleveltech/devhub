@@ -8,14 +8,18 @@ services:
     ports:
       - "127.0.0.1:3105:3100"
     env_file:
+      # Keep existing hosted settings available during the source-layout change.
       - path: ./dev-hub/.env.local
+        required: false
+      - path: ./apps/web/.env.local
         required: false
     environment:
       NODE_ENV: production
       DEV_HUB_ALLOWED_HOSTS: ${DEV_HUB_ALLOWED_HOSTS:-devhub.theeyelevelstudio.com}
-      DEV_HUB_DATABASE_PATH: /app/dev-hub/data/dev-hub.sqlite
+      DEV_HUB_DATABASE_PATH: /app/apps/web/data/dev-hub.sqlite
     volumes:
-      - ./dev-hub/data:/app/dev-hub/data
+      # Existing servers retain their current host data directory by default.
+      - ${DEV_HUB_DATA_DIR:-./dev-hub/data}:/app/apps/web/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

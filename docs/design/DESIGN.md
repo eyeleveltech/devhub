@@ -4,7 +4,7 @@ Version 0.2 · 2 December 2026 · Graphite and porcelain visual revision. The us
 
 Dev Hub helps a small development team turn a project brief into a build plan, milestone plan and working release. Its interface must make the next action obvious and keep every delivery claim connected to evidence. This manual governs the planned application; it does not indicate that the application has been implemented.
 
-The companion [interactive design preview](design-preview.html) uses preset sample data and local interactions. [design-tokens.json](design-tokens.json) is the token source; [design-tokens.css](design-tokens.css) is its generated CSS representation. The [product design](dev-hub-product-design.html) governs workflow and scope. If a visual specimen conflicts with that document, resolve the product rule explicitly rather than copying the specimen's simplification.
+The companion [interactive design preview](design-preview.html) uses preset sample data and local interactions. [design-tokens.json](../../packages/design-tokens/design-tokens.json) is the token source; [design-tokens.css](../../packages/design-tokens/design-tokens.css) is its generated CSS representation. The [product design](../product/dev-hub-product-design.html) governs workflow and scope. If a visual specimen conflicts with that document, resolve the product rule explicitly rather than copying the specimen's simplification.
 
 ## 1. Name and product language
 

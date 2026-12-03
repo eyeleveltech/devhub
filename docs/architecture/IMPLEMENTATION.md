@@ -1,6 +1,6 @@
 # Dev Hub local alpha implementation
 
-Implementation authorized by the user on 2 December 2026. Local workspace first. The product and visual designs remain in the parent directory.
+Implementation authorized by the user on 2 December 2026. Local workspace first. The product and visual designs live in root `docs/product` and `docs/design`.
 
 ## Stack decision
 

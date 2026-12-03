@@ -1,0 +1,10 @@
+{
+  "name": "@devhub/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./tokens.json": "./design-tokens.json",
+    "./web.css": "./design-tokens.css"
+  },
+  "files": ["design-tokens.json", "design-tokens.css"]
+}

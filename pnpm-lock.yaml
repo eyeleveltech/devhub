@@ -6,8 +6,13 @@ settings:
 
 importers:
 
-  .:
+  .: {}
+
+  apps/web:
     dependencies:
+      '@devhub/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       lucide-react:
         specifier: latest
         version: 1.85.0(@types/react@19.3.3)(react@19.3.1)
@@ -48,6 +53,8 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  packages/design-tokens: {}
 
 packages:
 

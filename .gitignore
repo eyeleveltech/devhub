@@ -1,6 +1,7 @@
 # Local dependencies and build output
 node_modules/
 .pnpm-store/
+.local/
 .next/
 coverage/
 *.tsbuildinfo

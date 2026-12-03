@@ -22,9 +22,6 @@ jobs:
     name: TypeScript and tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: dev-hub
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +32,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 11.21.0
-          package_json_file: dev-hub/package.json
+          package_json_file: package.json
           run_install: false
 
       - name: Set up Node.js
@@ -43,7 +40,7 @@ jobs:
         with:
           node-version: "24"
           cache: pnpm
-          cache-dependency-path: dev-hub/pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
 
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
@@ -52,7 +49,7 @@ jobs:
         run: pnpm prepare:kit
 
       - name: Generate Next.js route types
-        run: pnpm exec next typegen
+        run: pnpm --filter @devhub/web exec next typegen
 
       - name: Check TypeScript
         run: pnpm typecheck
@@ -95,5 +92,5 @@ jobs:
           cache-to: type=gha,mode=max,scope=devhub-docker
 
       - name: Verify the container and application workflows
-        working-directory: dev-hub
+        working-directory: apps/web
         run: node scripts/ci-docker-smoke.mjs

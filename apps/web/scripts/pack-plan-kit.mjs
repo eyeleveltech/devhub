@@ -7,8 +7,8 @@ function crc32(bytes) {
   return (value ^ 0xffffffff) >>> 0;
 }
 const entries = [
-  ["README.md", readFileSync("docs/CODEX-PLAN-IMPORT.md")],
-  ...["CODEX-PLAN-FORMAT.md", "CODEX-PLAN-PROMPT.md", "dev-hub-plan.schema.json", "dev-hub-plan.template.json"].map((name) => [`templates/${name}`, readFileSync(`docs/templates/${name}`)]),
+  ["README.md", readFileSync(new URL("../../../docs/CODEX-PLAN-IMPORT.md", import.meta.url))],
+  ...["CODEX-PLAN-FORMAT.md", "CODEX-PLAN-PROMPT.md", "dev-hub-plan.schema.json", "dev-hub-plan.template.json"].map((name) => [`templates/${name}`, readFileSync(new URL(`../../../docs/templates/${name}`, import.meta.url))]),
   ["validate-dev-hub-plan.mjs", readFileSync("public/downloads/validate-dev-hub-plan.mjs")],
 ];
 const local = []; const central = []; let offset = 0;

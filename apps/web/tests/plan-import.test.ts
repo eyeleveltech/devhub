@@ -16,9 +16,9 @@ import { readMutation } from "../src/lib/http";
 test("the downloadable format matches the runtime schema and valid example", () => {
   const doc = validatePlanDocument(example);
   assert.equal(doc.features.length, 2); assert.equal(doc.features[1].scope, "later");
-  assert.deepEqual(JSON.parse(readFileSync("docs/templates/dev-hub-plan.schema.json", "utf8")), planFileSchema());
-  assert.deepEqual(JSON.parse(readFileSync("docs/templates/dev-hub-plan.template.json", "utf8")), example);
-  assert.equal(readFileSync("docs/templates/CODEX-PLAN-FORMAT.md", "utf8").trim(), completeCodexKit().trim());
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../../../docs/templates/dev-hub-plan.schema.json", import.meta.url), "utf8")), planFileSchema());
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../../../docs/templates/dev-hub-plan.template.json", import.meta.url), "utf8")), example);
+  assert.equal(readFileSync(new URL("../../../docs/templates/CODEX-PLAN-FORMAT.md", import.meta.url), "utf8").trim(), completeCodexKit().trim());
 });
 
 test("import preserves authored tasks and detailed future scope without regenerating a plan", () => {

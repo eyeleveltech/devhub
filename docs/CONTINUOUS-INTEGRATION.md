@@ -18,12 +18,12 @@ The workflow has read-only repository access. Its official actions are pinned to
 
 ## Local equivalents
 
-Inside `dev-hub/`:
+At the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm prepare:kit
-pnpm exec next typegen
+pnpm --filter @devhub/web exec next typegen
 pnpm typecheck
 pnpm test
 ```
@@ -33,8 +33,7 @@ With Docker installed, from the repository root:
 ```sh
 docker compose config --quiet
 docker build -t devhub:ci .
-cd dev-hub
-node scripts/ci-docker-smoke.mjs
+pnpm test:docker
 ```
 
 The smoke helper defaults to port 3101. `DEV_HUB_CI_PORT` can select another unused loopback port and `DEV_HUB_CI_IMAGE` another locally built image. It does not use the normal application's database or container.

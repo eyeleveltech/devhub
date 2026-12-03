@@ -52,7 +52,7 @@ const kit = await fetch(`${base}/api/plan-format`); assert.equal(kit.status, 200
 const downloaded = await fetch(`${base}/api/plan-format?file=template`).then((r) => r.json()); assert.equal(downloaded.format, "dev-hub.plan");
 const schema = await fetch(`${base}/api/plan-format?file=schema`).then((r) => r.json()); assert.equal(schema.properties.format.const, "dev-hub.plan");
 assert.equal((await fetch(`${base}/api/plan-format?file=unknown`)).status, 404);
-const importDocument = JSON.parse(readFileSync("docs/templates/dev-hub-plan.template.json", "utf8"));
+const importDocument = JSON.parse(readFileSync(new URL("../../../docs/templates/dev-hub-plan.template.json", import.meta.url), "utf8"));
 importDocument.project.title = "Imported Codex release";
 importDocument.project.startDate = "2030-01-07";
 const importPayload = { document: importDocument, fileName: "codex-plan.json" };

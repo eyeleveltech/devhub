@@ -1,13 +1,13 @@
 # Dev Hub
 
-A working local alpha for project planning, milestone generation and developer delivery tracking. The application uses the graphite/porcelain system in the parent design manual. It starts with an empty workspace and stores real data in SQLite.
+A working local alpha for project planning, milestone generation and developer delivery tracking. The application uses the graphite/porcelain system in the shared design manual. It starts with an empty workspace and stores real data in SQLite.
 
 ## Run locally
 
 Requires Node 24+ and pnpm 11. The current development machine uses Node 26.
 
 ```powershell
-cd "D:\01_INTERNAL\WEBSITE_AND_DEVELOPMENT\developers application\dev-hub"
+cd "D:\01_INTERNAL\WEBSITE_AND_DEVELOPMENT\developers application"
 pnpm install
 pnpm build
 pnpm start
@@ -15,7 +15,7 @@ pnpm start
 
 Open the Local URL printed by Next.js, normally http://127.0.0.1:3100. The server binds to loopback. Do not expose this alpha on the network; it intentionally has a single trusted local lead rather than staff authentication.
 
-For normal use, double-click `START-DEV-HUB.cmd` in the parent directory; it builds and runs the stable local server. Use `pnpm dev` when editing code and needing Fast Refresh. Tailwind source scanning is limited to `src` so generated files, documents and runtime output stay outside the style watcher.
+For normal use, double-click `START-DEV-HUB.cmd` at the repository root; it builds and runs the stable local server. Use `pnpm dev` when editing code and needing Fast Refresh. Tailwind source scanning is limited to `src` so generated files, documents and runtime output stay outside the style watcher.
 
 1. Open **Team & capacity** and add yourself as Lead, then the people available for project work. Enter actual hours/week allocated to projects.
 2. Open **Plan project > Upload Codex plan**. Download the planning format, give it to your other Codex chat and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
@@ -39,7 +39,7 @@ The exact resolved versions are recorded in `pnpm-lock.yaml`. UI pages fetch fro
 
 ### Import a plan from another Codex chat
 
-The downloadable Codex planning kit contains instructions, a schema, a valid fictional example and a standalone Node validator. A [readable format](docs/templates/CODEX-PLAN-FORMAT.md) is also available. The [import guide](docs/CODEX-PLAN-IMPORT.md) explains the workflow. Import accepts up to 500 KB of UTF-8 JSON, retains up to 200 detailed features (including future scope), and directly imports up to 20 milestones and 320 authored tasks. Requirements, user flows, evidence notes and per-platform work remain accessible in the project's Features tab. The importer does not call AI, analyse a repository or regenerate tasks. Existing capacity scheduling and draft approval still apply. Identical new-plan imports open the existing project; invalid files and previews leave storage unchanged. Use an imported project's Revisions tab to export plan/progress context, review changes and apply a revision to that same project. Active plans use explicit proposals and scope/risk acknowledgement. Existing task IDs, progress, owners and evidence are preserved; started/completed tasks cannot be rewritten or removed. Ready work may change, with removed work archived. Changes to acceptance invalidate affected sign-offs for fresh review. Run `pnpm prepare:kit` after changing the contract; dev/build run it automatically.
+The downloadable Codex planning kit contains instructions, a schema, a valid fictional example and a standalone Node validator. A [readable format](../templates/CODEX-PLAN-FORMAT.md) is also available. The [import guide](../CODEX-PLAN-IMPORT.md) explains the workflow. Import accepts up to 500 KB of UTF-8 JSON, retains up to 200 detailed features (including future scope), and directly imports up to 20 milestones and 320 authored tasks. Requirements, user flows, evidence notes and per-platform work remain accessible in the project's Features tab. The importer does not call AI, analyse a repository or regenerate tasks. Existing capacity scheduling and draft approval still apply. Identical new-plan imports open the existing project; invalid files and previews leave storage unchanged. Use an imported project's Revisions tab to export plan/progress context, review changes and apply a revision to that same project. Active plans use explicit proposals and scope/risk acknowledgement. Existing task IDs, progress, owners and evidence are preserved; started/completed tasks cannot be rewritten or removed. Ready work may change, with removed work archived. Changes to acceptance invalidate affected sign-offs for fresh review. Run `pnpm prepare:kit` after changing the contract; dev/build run it automatically.
 
 ### Manual planning
 
@@ -55,7 +55,7 @@ Draft scope and scheduling can be edited. Imported plans support reviewed revisi
 
 ## Optional integrations
 
-Copy `.env.example` to `.env.local` if you need integrations. Never commit keys or paste them into task descriptions. Restart after changing environment values.
+Copy `apps/web/.env.example` to `apps/web/.env.local` if you need integrations. Never commit keys or paste them into task descriptions. Restart after changing environment values.
 
 ### AI planning
 
@@ -71,7 +71,7 @@ No webhooks, source analysis, deploy ingestion, automated PR checks, automatic t
 
 ## Storage and export
 
-Default database: `data/dev-hub.sqlite` (ignored by Git). `DEV_HUB_DATABASE_PATH` can select another local file. Do not delete the database to resolve an application error. Settings provides a JSON workspace export. Import/restore tooling remains a prerequisite before production use; the export is not a claim of tested disaster recovery.
+Default database: `apps/web/data/dev-hub.sqlite` (ignored by Git). `DEV_HUB_DATABASE_PATH` can select another local file. Do not delete the database to resolve an application error. Settings provides a JSON workspace export. Import/restore tooling remains a prerequisite before production use; the export is not a claim of tested disaster recovery.
 
 The application is a single-lead local alpha. Team member records control planning and assignment; they are not login identities. Do not put project credentials in notes. Local host/origin checks, validated inputs, parameterized SQL and record versions protect the local workflow; they do not replace deployment authentication.
 
@@ -85,7 +85,7 @@ pnpm build
 
 `tests/http-smoke.mjs` exercises an explicitly marked, isolated test workspace. It refuses to run writes unless `/api/health` confirms `DEV_HUB_TEST_MODE=1`. Run it against a separate server with `DEV_HUB_DATABASE_PATH` pointing to a temporary test file; never enable test mode on your real workspace.
 
-The UI uses native dialogs, keyboard focus, pointer-only press feedback, gated hover effects and reduced-motion handling from `emil-design-eng`. Tokens are copied from the parent JSON by `scripts/sync-tokens.mjs` on dev/build. Browser rendering/interactions must still be checked through a supported browser surface when available.
+The UI uses native dialogs, keyboard focus, pointer-only press feedback, gated hover effects and reduced-motion handling from `emil-design-eng`. Tokens are copied from the shared token package by `scripts/sync-tokens.mjs` on dev/build. Browser rendering/interactions must still be checked through a supported browser surface when available.
 
 ### Verification on 2 December 2026
 
@@ -95,7 +95,7 @@ The UI uses native dialogs, keyboard focus, pointer-only press feedback, gated h
 - The browser access host was unavailable, so visual rendering and real browser interaction remain unverified.
 - AI generation and authenticated GitHub access have not been live-tested with user credentials. They remain optional configured integrations.
 
-You can also double-click `START-DEV-HUB.cmd` in the parent folder to start the development server. Verification servers are stopped after checks; run the launcher when you want to use the app.
+You can also double-click `START-DEV-HUB.cmd` in the repository root to start the development server. Verification servers are stopped after checks; run the launcher when you want to use the app.
 
 ### Codex plan import verification on 3 December 2026
 
