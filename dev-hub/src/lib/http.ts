@@ -1,13 +1,73 @@
 import { z } from "zod";
 import { AppError } from "./workflow";
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function parseHostEntry(entry: string): string | null {
+  const trimmed = entry.trim().toLowerCase();
+  if (!trimmed) return null;
+  try {
+    const parsed = trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? new URL(trimmed)
+      : new URL(`http://${trimmed}`);
+    return parsed.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export function configuredAllowedHosts(): Set<string> {
+  const raw = process.env.DEV_HUB_ALLOWED_HOSTS ?? "";
+  const hosts = new Set<string>();
+  for (const part of raw.split(",")) {
+    const hostname = parseHostEntry(part);
+    if (hostname) hosts.add(hostname);
+  }
+  return hosts;
+}
+
+export function allowedHosts(): Set<string> {
+  return new Set([...LOCAL_HOSTS, ...configuredAllowedHosts()]);
+}
+
+export function isPublicHostingConfigured(): boolean {
+  for (const host of configuredAllowedHosts()) {
+    if (!LOCAL_HOSTS.has(host)) return true;
+  }
+  return false;
+}
+
+export function parseAllowedHost(hostHeader: string | null): { host: string; hostname: string } | null {
+  if (!hostHeader) return null;
+  const trimmed = hostHeader.trim();
+  if (!trimmed || /[@/?#\\\s]/.test(trimmed)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(`http://${trimmed}`);
+  } catch {
+    return null;
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  if (!allowedHosts().has(hostname)) return null;
+  return { host: parsed.host.toLowerCase(), hostname };
+}
+
 export async function readMutation(request: Request, maxBytes = 96_000): Promise<unknown> {
   const host = request.headers.get("host"); const origin = request.headers.get("origin");
   if (!host || !origin) throw new AppError("A same-origin local request is required", 403);
-  let hostname: string; let originHost: string;
-  try { hostname = new URL(`http://${host}`).hostname; originHost = new URL(origin).host; }
-  catch { throw new AppError("Invalid request origin", 403); }
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(hostname) || originHost !== host) throw new AppError("This alpha accepts local same-origin changes only", 403);
+  const allowedHost = parseAllowedHost(host);
+  if (!allowedHost) throw new AppError("This host is not configured for same-origin changes", 403);
+  let originUrl: URL; let expectedHost: string;
+  try {
+    originUrl = new URL(origin);
+    if (originUrl.protocol !== "http:" && originUrl.protocol !== "https:") throw new Error("Unsupported origin protocol");
+    expectedHost = new URL(`${originUrl.protocol}//${host.trim()}`).host.toLowerCase();
+  } catch {
+    throw new AppError("Invalid request origin", 403);
+  }
+  if (originUrl.host.toLowerCase() !== expectedHost) {
+    throw new AppError("This workspace accepts same-origin changes only", 403);
+  }
   if (!request.headers.get("content-type")?.includes("application/json")) throw new AppError("Use a JSON request", 415);
   const reader = request.body?.getReader(); if (!reader) throw new AppError("Missing request body");
   const chunks: Uint8Array[] = []; let size = 0;
