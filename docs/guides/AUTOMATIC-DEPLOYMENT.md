@@ -37,11 +37,11 @@ chmod 600 /root/.ssh/authorized_keys
 **3. Print the values for GitHub**
 
 ```sh
-cat /root/devhub-deploy-key
+base64 -w0 /root/devhub-deploy-key; echo
 cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-The first command prints the private key. The second prints the server's identity; GitHub uses it to refuse an impostor server.
+The first command prints the private key as one long line, which copies without damage. The second prints the server's identity; GitHub uses it to refuse an impostor server.
 
 **4. Add the GitHub secrets**
 
@@ -51,7 +51,7 @@ Go to the repository → Settings → Secrets and variables → Actions → New 
 | --- | --- |
 | `DEPLOY_HOST` | The server IP |
 | `DEPLOY_USER` | `root` |
-| `DEPLOY_SSH_KEY` | The whole private key, including the `BEGIN` and `END` lines |
+| `DEPLOY_SSH_KEY` | The long line from the first command (the plain key text also works) |
 | `DEPLOY_KNOWN_HOSTS` | The `ssh-ed25519 AAAA...` line from the second command |
 | `DEPLOY_PORT` | Only if SSH does not use port 22 |
 
