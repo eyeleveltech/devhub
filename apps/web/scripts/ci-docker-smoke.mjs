@@ -40,11 +40,13 @@ try {
   }
   assert.ok(ready, "The Docker application did not become ready within 90 seconds");
 
-  const appUser = execFileSync("docker", ["exec", name, "sh", "-c", "stat -c %U /proc/1 /tmp/devhub-ci.sqlite"], { encoding: "utf8" }).trim().split(/\s+/);
-  assert.deepEqual(appUser, ["node", "node"], "The application and its database must not run as root");
+  const owners = (...paths) => execFileSync("docker", ["exec", name, "stat", "-c", "%U", ...paths], { encoding: "utf8" }).trim().split(/\s+/);
+  assert.deepEqual(owners("/proc/1", "/app/apps/web/data"), ["node", "node"], "The application must not run as root and must own its data directory");
   const testCookie=execFileSync("docker",["exec","--user","node",name,"node","--import","tsx","scripts/test-session.ts"],{encoding:"utf8"}).trim();
   assert.match(testCookie,/^devhub_session=[A-Za-z0-9_-]+$/);
   execFileSync(process.execPath, ["tests/http-smoke.mjs"], { stdio: "inherit", env: { ...process.env, DEV_HUB_TEST_URL: base,DEV_HUB_TEST_COOKIE:testCookie } });
+  // The database opens on first use, so check it only after the smoke test has written to it.
+  assert.deepEqual(owners("/tmp/devhub-ci.sqlite"), ["node"], "The application's database must not be owned by root");
   const hosted = await healthWithHost("devhub.ci.example");
   assert.equal(hosted.status, 200); assert.equal(JSON.parse(hosted.body).mode, "hosted");
   const blocked = await healthWithHost("unconfigured.example");
