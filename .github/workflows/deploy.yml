@@ -53,8 +53,15 @@ jobs:
             *) printf '%s' "$key" | tr -d ' \n\t' | base64 -d 2>/dev/null || true ;;
           esac > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
-            echo "::error::DEPLOY_SSH_KEY is not a readable private key. On the server run: base64 -w0 /root/devhub-deploy-key; echo  -- and paste that single line as the secret."
+          if ! problem=$(ssh-keygen -y -P "" -f ~/.ssh/deploy_key 2>&1 >/dev/null); then
+            # Describe the secret's shape without printing any of it.
+            f=~/.ssh/deploy_key
+            echo "Key file: $(wc -l < "$f") lines, $(wc -c < "$f") bytes"
+            echo "First line is the BEGIN marker: $(head -n1 "$f" | grep -qx -- '-----BEGIN OPENSSH PRIVATE KEY-----' && echo yes || echo no)"
+            echo "Last line is the END marker: $(tail -n1 "$f" | grep -qx -- '-----END OPENSSH PRIVATE KEY-----' && echo yes || echo no)"
+            echo "Secret looked like: $(case "$key" in *"PRIVATE KEY"*) echo 'key text' ;; *) echo 'base64 (no PRIVATE KEY marker)' ;; esac)"
+            echo "ssh-keygen says: $(printf '%s' "$problem" | sed "s#$HOME#~#g")"
+            echo "::error::DEPLOY_SSH_KEY is not a readable private key. See the lines above."
             exit 1
           fi
           # Pin the server's host key under exactly the name ssh will use. Only the key type and key are taken
