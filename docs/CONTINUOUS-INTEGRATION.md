@@ -14,7 +14,7 @@ The `CI` workflow runs on pushes to `main`, pull requests targeting `main`, and 
 
 The container uses `DEV_HUB_TEST_MODE=1` and `/tmp/devhub-ci.sqlite`, with no production bind mount. The helper removes only its uniquely named test container after the run. The HTTP suite refuses to write unless the health endpoint confirms a test workspace.
 
-The workflow has read-only repository access. Its official actions are pinned to commit SHAs, checkout does not retain Git credentials, and it does not require repository secrets. Images are loaded into the CI runner for testing; no registry publishing or server deployment is configured. Production deployment needs separately configured server credentials, a reviewed deployment path and protected access to this single-lead application.
+The workflow has read-only repository access. Its official actions are pinned to commit SHAs, checkout does not retain Git credentials, and it does not require repository secrets. Images are loaded into the CI runner for testing; nothing is published to a registry. When every check on `main` passes, the separate `Deploy` workflow deploys that commit to the production server; see [Automatic deployment](guides/AUTOMATIC-DEPLOYMENT.md).
 
 ## Local equivalents
 
