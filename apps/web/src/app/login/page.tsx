@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { FolderLock, Layers, ShieldCheck } from "lucide-react";
 import { authConfigured, authenticationRequired, requireViewer } from "@/lib/access";
+import { SignInButton } from "@/components/sign-in-button";
 
 export const metadata = { title: "Sign in" };
 
@@ -22,14 +24,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { error } = await searchParams;
   const message = typeof error === "string" && Object.hasOwn(SIGN_IN_ERRORS, error) ? SIGN_IN_ERRORS[error] : null;
   const configured = authConfigured();
-  return <main className="panel panel-pad form-stack" style={{ maxWidth: 480, margin: "10vh auto" }}>
-    <p className="eyebrow">Dev Hub · Team workspace</p>
-    <h1>Continue with GitHub</h1>
-    <p>Use the GitHub account your Lead connected to your team member record. You see only the projects you have been granted.</p>
-    {message ? <div className="message error" role="alert">{message}</div> : null}
-    {configured
-      ? <a className="button primary" href="/api/auth/github">Sign in with GitHub</a>
-      : <div className="message">GitHub sign-in is awaiting server configuration. The operator must set <code>GITHUB_CLIENT_ID</code>, <code>GITHUB_CLIENT_SECRET</code> and <code>DEV_HUB_APP_ORIGIN</code>, then restart.</div>}
-    {!required ? <a className="text-link" href="/">Continue to the trusted local workspace</a> : null}
+  return <main className="signin">
+    <div className="signin-column">
+      <div className="signin-brand">
+        <span className="wordmark"><span className="brand-symbol"><Layers size={19} strokeWidth={1.6} /></span>Dev Hub</span>
+        <span className="signin-descriptor">Developer planning and delivery</span>
+      </div>
+      <section className="panel signin-card" aria-labelledby="signin-title">
+        <h1 id="signin-title">Sign in to your team</h1>
+        <p className="signin-lead">Use the GitHub account your Lead added to Dev Hub.</p>
+        {message ? <div className="message error" role="alert">{message}</div> : null}
+        {configured
+          ? <SignInButton />
+          : <div className="message">GitHub sign-in is awaiting server configuration. The operator must set <code>GITHUB_CLIENT_ID</code>, <code>GITHUB_CLIENT_SECRET</code> and <code>DEV_HUB_APP_ORIGIN</code>, then restart.</div>}
+        <ul className="signin-facts">
+          <li><ShieldCheck size={16} strokeWidth={1.8} aria-hidden="true" />Dev Hub asks GitHub only for your profile. It gets no access to your repositories.</li>
+          <li><FolderLock size={16} strokeWidth={1.8} aria-hidden="true" />You see only the projects your Lead has shared with you.</li>
+        </ul>
+      </section>
+      {!required
+        ? <p className="signin-help"><a className="text-link" href="/">Continue to the trusted local workspace</a></p>
+        : error !== "not-granted" ? <p className="signin-help">No access yet? Ask your Lead to connect your GitHub username in Settings.</p> : null}
+    </div>
   </main>;
 }
