@@ -69,10 +69,14 @@ export type PlanContent = z.infer<typeof contentSchema>;
 export type Skill = typeof skills[number];
 export type TaskState = typeof states[number];
 export type Allocation = { date: string; hours: number; memberId: string };
+export const codeEvidenceSchema=z.strictObject({url:z.string().max(400),repositoryUrl:z.string().max(240),kind:z.enum(["issue","pull"]),number:z.number().int().positive(),title:z.string().max(1000).optional(),state:z.string().max(30).optional(),headSha:z.string().max(64).optional(),checkSummary:z.string().max(100).optional(),syncedAt:z.string().datetime().optional(),error:z.string().max(1000).optional()});
+export type CodeEvidence=z.infer<typeof codeEvidenceSchema>;
 export type Task = z.infer<typeof taskContent> & {
+  codeLink?: CodeEvidence;
   externalId?: string;
   key: string;
   ownerId: string | null;
+  helperIds?: string[];
   ownerLocked: boolean;
   status: TaskState;
   startDate: string | null;
@@ -122,8 +126,16 @@ export type Project = {
   id: string; title: string; brief: string; kind: string; status: "draft" | "active";
   startDate: string; targetDate: string; holidays: string[]; plan: Plan;
   repository: Repository | null; version: number; createdAt: string; updatedAt: string;
+  repositories?: Repository[];
   importedPlan?: { document: PlanDocument; fingerprint: string; fileName: string; importedAt: string };
+  trackingMode?: "scheduled" | "flexible";
+  primaryOwnerId?: string | null;
+  helperIds?: string[];
 } & Partial<DeliveryConfiguration>;
+export function projectRepositories(project: Project): Repository[] {
+  const list=[...(project.repository?[project.repository]:[]),...(project.repositories??[])];
+  return list.filter((repo,index)=>list.findIndex(other=>other.url.toLowerCase()===repo.url.toLowerCase())===index);
+}
 export type Activity = { id: number; projectId: string; message: string; createdAt: string };
 
 export const projectInput = z.object({
@@ -170,6 +182,10 @@ const evidence = z.string().trim().max(1000).refine((url) => {
   try { return ["https:", "http:"].includes(new URL(url).protocol); } catch { return false; }
 }, "Use an http or https evidence URL");
 export const projectAction = z.discriminatedUnion("action", [
+  z.object({...version,action:z.literal("repositories"),repositoryUrls:z.array(z.string().max(240)).max(10)}),
+  z.object({...version,action:z.literal("linkCode"),taskId:z.string(),url:z.string().max(400)}),
+  z.object({ ...version, action: z.literal("setTracking"), trackingMode: z.enum(["scheduled", "flexible"]), primaryOwnerId: z.string().nullable(), helperIds: z.array(z.string()).max(50) }),
+  z.object({ ...version, action: z.literal("assignTask"), taskId: z.string(), ownerId: z.string(), helperIds: z.array(z.string()).max(50) }),
   z.object({ ...version, action: z.literal("editTask"), taskId: z.string(), title: z.string().trim().min(3).max(160), lowHours: z.number().min(0.5).max(160), highHours: z.number().min(0.5).max(240), ownerId: z.string().nullable() }),
   z.object({ ...version, action: z.literal("resolveAssumption"), index: z.number().int().nonnegative(), resolved: z.boolean() }),
   z.object({ ...version, action: z.literal("renameMilestone"), milestoneId: z.string(), title: z.string().trim().min(3).max(120) }),
@@ -177,7 +193,7 @@ export const projectAction = z.discriminatedUnion("action", [
   z.object({ ...version, action: z.literal("setSchedule"), startDate: z.union([isoDate, z.literal("")]), targetDate: z.union([isoDate, z.literal("")]) }),
   z.object({ ...version, action: z.literal("approve"), acknowledgeRisk: z.boolean() }),
   z.object({ ...version, action: z.literal("task"), taskId: z.string(), status: z.enum(states), evidenceUrl: evidence, notes: z.string().trim().max(2000), blocker: z.string().trim().max(500) }),
-  z.object({ ...version, action: z.literal("review"), deliverableId: z.string(), decision: z.enum(["accept", "changes"]), checks: z.array(z.string()).max(8), evidenceUrl: evidence, revision: z.string().trim().max(120), notes: z.string().trim().max(2000) }),
+  z.object({ ...version, action: z.literal("review"), deliverableId: z.string(), decision: z.enum(["accept", "changes"]), checks: z.array(z.string()).max(8), evidenceUrl: evidence, revision: z.string().trim().max(120), notes: z.string().trim().max(2000), reopenTaskId: z.string().optional() }),
   z.object({ ...version, action: z.literal("signOff"), milestoneId: z.string() }),
   z.object({ ...version, action: z.literal("repository"), repositoryUrl: z.string().trim().max(240) }),
 ]);
@@ -200,7 +216,25 @@ export function health(project: Project): { label: string; tone: string; reason:
   if (project.targetDate && project.targetDate < today()) return { label: "Late", tone: "danger", reason: "The target date has passed" };
   const blocked = allTasks(project.plan).find((task) => task.blocker && task.status !== "done");
   if (blocked) return { label: "At risk", tone: "warning", reason: blocked.blocker };
+  if (project.trackingMode === "flexible") return { label: "Tracking", tone: "neutral", reason: "Flexible work; no calculated delivery date" };
   if (project.plan.forecastDate && project.targetDate && project.plan.forecastDate > project.targetDate) return { label: "At risk", tone: "warning", reason: "Forecast is beyond the target" };
   if (allTasks(project.plan).some((task) => task.status !== "done" && task.dueDate && task.dueDate < today())) return { label: "At risk", tone: "warning", reason: "A committed task is overdue" };
   return { label: "On track", tone: "success", reason: "No recorded blockers or missed commitments" };
 }
+/** Unfinished prerequisites. A task cannot start until this is empty (the server enforces the same rule). */
+export function waitingOn(plan: Plan, task: Task): Task[] {
+  if (task.status !== "ready") return [];
+  const tasks = allTasks(plan);
+  return task.dependsOn.map((id) => tasks.find((t) => t.id === id)).filter((t): t is Task => Boolean(t && t.status !== "done"));
+}
+export const isOverdue = (task: Task) => task.status !== "done" && Boolean(task.dueDate && task.dueDate < today());
+export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+/** One badge vocabulary for task state everywhere: blocked, waiting, late, then the workflow status. */
+export function taskBadge(plan: Plan, task: Task): { label: string; tone: string } {
+  if (task.blocker && task.status !== "done") return { label: "Blocked", tone: "warning" };
+  const waiting = waitingOn(plan, task);
+  if (waiting.length) return { label: `Waiting on ${waiting[0].key}${waiting.length > 1 ? ` +${waiting.length - 1}` : ""}`, tone: "stale" };
+  if (isOverdue(task)) return { label: task.status === "in_review" ? "In review · late" : "Late", tone: "danger" };
+  return { label: taskStateNames[task.status], tone: task.status === "done" ? "success" : task.status === "in_review" ? "info" : task.status === "in_progress" ? "draft" : "neutral" };
+}
+export const taskStateNames = { ready: "Ready", in_progress: "In progress", in_review: "In review", done: "Done" } as const;

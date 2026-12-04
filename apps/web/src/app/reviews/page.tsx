@@ -1,3 +1,4 @@
+import { visibleProjects } from "@/lib/access";
 import { Reviews } from "@/components/work-list";
 import { getStore } from "@/lib/store";
-export default function Page() { return <Reviews projects={getStore().projects()} />; }
+export default async function Page() { return <Reviews projects={await visibleProjects()} />; }

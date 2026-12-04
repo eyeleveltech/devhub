@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const fetch=(url,init={})=>{const headers=new Headers(init.headers);if(process.env.DEV_HUB_TEST_COOKIE)headers.set("Cookie",process.env.DEV_HUB_TEST_COOKIE);return globalThis.fetch(url,{...init,headers});};
+
 const base = process.env.DEV_HUB_TEST_URL || "http://127.0.0.1:3101";
 assert.ok(["127.0.0.1", "localhost"].includes(new URL(base).hostname));
 const health = await fetch(`${base}/api/health`).then((r) => r.json());
@@ -19,6 +21,15 @@ async function call(route, body, method = "POST", expected = 200) {
 }
 for (const route of ["/", "/planner", "/projects", "/team", "/my-work", "/reviews", "/repositories", "/settings"]) {
   const response = await fetch(base + route); assert.equal(response.status, 200, route); const html = await response.text(); assert.match(html, /Dev Hub/); assertRendered(html, route);
+  // Every page gets a fresh script nonce, and every inline script carries it.
+  const csp = response.headers.get("content-security-policy") ?? ""; const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
+  assert.ok(nonce && /frame-ancestors 'none'/.test(csp), `CSP missing on ${route}`);
+  for (const [tag] of html.matchAll(/<script\b[^>]*>/g)) assert.ok(tag.includes(`nonce="${nonce}"`), `Script without nonce on ${route}: ${tag.slice(0, 80)}`);
+  assert.equal(response.headers.get("x-frame-options"), "DENY"); assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+}
+{
+  const api = await fetch(`${base}/api/health`); assert.equal(api.headers.get("x-content-type-options"), "nosniff", "API responses carry baseline headers");
+  const login = await fetch(`${base}/login?error=not-granted`); assert.match(await login.text(), /not connected to this workspace/, "Sign-in failures explain themselves");
 }
 await call("/api/team", { name: "Test lead", role: "Lead", hoursPerWeek: 40 }, "POST", 201);
 await call("/api/team", { name: "Test developer", role: "Full-stack", hoursPerWeek: 32 }, "POST", 201);

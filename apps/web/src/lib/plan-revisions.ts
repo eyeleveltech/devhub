@@ -2,7 +2,7 @@ import { allTasks, deliveryConfiguration, today, type Member, type Project } fro
 import { hydrateImportedPlan, importedProjectInput, importFingerprint, IMPORT_REVIEW_TEXT, validatePlanDocument } from "./plan-import";
 import type { PlanDocument } from "./plan-document";
 import { schedulePlan } from "./scheduler";
-import { AppError, repositoryUrl } from "./workflow";
+import { AppError, repositoryUrl, flexiblePlan } from "./workflow";
 
 export type RevisionProposal = { id: string; projectId: string; document: PlanDocument; fileName: string; baseFingerprint: string; createdAt: string };
 export type RevisionChange = { kind: "project" | "feature" | "milestone" | "deliverable" | "task" | "notes"; id: string; name: string; change: "added" | "changed" | "removed"; before?: unknown; after?: unknown };
@@ -153,9 +153,9 @@ export function prepareRevision(source: Project, incoming: unknown, members: Mem
   const config = importedProjectInput(document); const repo = repositoryUrl(config.repositoryUrl);
   Object.assign(next, { title: config.title, brief: config.brief, kind: config.kind, platforms: config.platforms, workType: config.workType, featureScopes: config.featureScopes, launchStrategy: config.launchStrategy, launchOrder: config.launchOrder, mobileCodebase: config.mobileCodebase, startDate: config.startDate, targetDate: config.targetDate, holidays: config.holidays, plan: fresh, repository: repo === old.repository?.url ? old.repository : repo ? { url: repo, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null });
   const fixed = next.status === "active" ? allNewTasks.filter((t) => oldTasks.has(t.externalId!) && !reschedule.has(t.id)).map((t) => t.id) : [];
-  const reservations = others.filter((p) => p.id !== next.id && p.status === "active").flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  const reservations = others.filter((p) => p.id !== next.id && p.status === "active" && p.trackingMode !== "flexible").flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
   const start = next.status === "active" && next.startDate ? [next.startDate, today()].sort().at(-1)! : next.startDate;
-  next.plan = schedulePlan(next.plan, members, start, next.holidays, reservations, fixed);
+  next.plan = next.trackingMode === "flexible" ? flexiblePlan(next) : schedulePlan(next.plan, members, start, next.holidays, reservations, fixed);
   next.importedPlan = { ...old.importedPlan!, document: { ...document }, fingerprint: importFingerprint(document), importedAt: new Date().toISOString() };
   delete next.importedPlan.document.revisionOf;
   next.importedPlan.fingerprint = importFingerprint(next.importedPlan.document);

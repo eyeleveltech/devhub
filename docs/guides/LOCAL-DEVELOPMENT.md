@@ -13,7 +13,7 @@ pnpm build
 pnpm start
 ```
 
-Open the Local URL printed by Next.js, normally http://127.0.0.1:3100. The server binds to loopback. Do not expose this alpha on the network; it intentionally has a single trusted local lead rather than staff authentication.
+Open the Local URL printed by Next.js, normally http://127.0.0.1:3100. The server binds to loopback. Without sign-in configured it runs in **trusted local mode**: whoever can reach it acts as the Lead. Never expose a trusted-local install on a network; configure GitHub sign-in first (see [Team sign-in and hosting](#team-sign-in-and-hosting)).
 
 For normal use, double-click `START-DEV-HUB.cmd` at the repository root; it builds and runs the stable local server. Use `pnpm dev` when editing code and needing Fast Refresh. Tailwind source scanning is limited to `src` so generated files, documents and runtime output stay outside the style watcher.
 
@@ -71,9 +71,31 @@ No webhooks, source analysis, deploy ingestion, automated PR checks, automatic t
 
 ## Storage and export
 
-Default database: `apps/web/data/dev-hub.sqlite` (ignored by Git). `DEV_HUB_DATABASE_PATH` can select another local file. Do not delete the database to resolve an application error. Settings provides a JSON workspace export. Import/restore tooling remains a prerequisite before production use; the export is not a claim of tested disaster recovery.
+Default database: `apps/web/data/dev-hub.sqlite` (ignored by Git). `DEV_HUB_DATABASE_PATH` can select another local file. Do not delete the database to resolve an application error. Settings provides a JSON workspace export and a validated restore (preview, typed confirmation, then an atomic replace). Every restore first writes a full SQLite safety snapshot to `data/backups/`; the newest 20 are kept. Sign-in accounts are never imported from a backup.
 
-The application is a single-lead local alpha. Team member records control planning and assignment; they are not login identities. Do not put project credentials in notes. Local host/origin checks, validated inputs, parameterized SQL and record versions protect the local workflow; they do not replace deployment authentication.
+Do not put project credentials in notes.
+
+## Team sign-in and hosting
+
+Team members sign in with GitHub. A Lead links each GitHub account to a team member record and grants projects in **Settings**. Developers see only granted projects and can update only tasks they own or assist on; plan approval, acceptance, sign-off, accounts, export and restore are Lead-only and enforced on the server.
+
+Sign-in turns on when any of these is true: the GitHub OAuth variables are set, `DEV_HUB_ALLOWED_HOSTS` contains a non-local host, or `DEV_HUB_AUTH_REQUIRED=1`.
+
+1. Create a GitHub OAuth App (GitHub → Settings → Developer settings → OAuth Apps). Callback URL: `<DEV_HUB_APP_ORIGIN>/api/auth/callback`.
+2. Set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `DEV_HUB_APP_ORIGIN` (the exact HTTPS origin people open) in `apps/web/.env.local`, then restart. See `apps/web/.env.example`.
+3. Create the first Lead from a shell on the server. Only a Lead can add accounts in the UI, so this is the bootstrap step, and also the recovery step if every Lead is lost:
+
+   ```sh
+   pnpm account:lead --login <github-username> --name "Your Name"
+   # Docker: docker compose exec devhub pnpm account:lead --login <github-username>
+   ```
+
+   It links to an existing member with that name or creates one. Running it again is safe.
+4. Sign in, then add the rest of the team in **Settings → GitHub accounts and access**.
+
+Protections in place: PKCE and one-use state bound to the browser, hashed 7-day server sessions in HTTP-only cookies, same-origin checks on every change, a nonce-based Content Security Policy and frame blocking, per-account rate limits on AI planning, GitHub refreshes, account changes and restores, and a cap on pending sign-ins.
+
+Hosting notes: put Dev Hub behind a TLS-terminating reverse proxy that forwards the original `Host` header (and `X-Forwarded-Proto: https`). Do not rewrite `Host` to `localhost`: a local host with no sign-in configured would put the instance in trusted local mode.
 
 ## Checks
 

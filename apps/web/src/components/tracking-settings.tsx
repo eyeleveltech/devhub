@@ -1,0 +1,22 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { type Member, type Project, type Task } from "@/lib/model";
+import { Button, Message } from "./ui";
+
+type Save = (body: Record<string, unknown>) => Promise<void>;
+function People({ members, owner, helpers, onOwner, onHelpers }: { members: Member[]; owner: string; helpers: string[]; onOwner: (id: string) => void; onHelpers: (ids: string[]) => void }) {
+  return <><label className="field">Primary owner<select value={owner} required onChange={(e) => { onOwner(e.target.value); onHelpers(helpers.filter((id) => id !== e.target.value)); }}><option value="">Choose a person</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><fieldset className="stack-sm"><legend>Helpers · optional</legend>{members.filter((m) => m.id !== owner).map((m) => <label className="check-field" key={m.id}><input type="checkbox" checked={helpers.includes(m.id)} onChange={(e) => onHelpers(e.target.checked ? [...helpers, m.id] : helpers.filter((id) => id !== m.id))} /><span>{m.name}</span></label>)}</fieldset></>;
+}
+export function TrackingSettings({ project, members, onSave }: { project: Project; members: Member[]; onSave: Save }) {
+  const [mode, setMode] = useState(project.trackingMode ?? "scheduled");
+  const [owner, setOwner] = useState(project.primaryOwnerId ?? ""); const [helpers, setHelpers] = useState(project.helperIds ?? []);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  async function submit(event: FormEvent) { event.preventDefault(); setBusy(true); setError(""); try { await onSave({ action: "setTracking", trackingMode: mode, primaryOwnerId: owner || null, helperIds: helpers }); } catch (e) { setError(e instanceof Error ? e.message : "Could not save tracking mode"); } finally { setBusy(false); } }
+  return <section className="panel panel-pad stack"><h2>How this team works</h2><form className="form-stack" onSubmit={submit}>{error ? <Message error>{error}</Message> : null}<label className="field">Tracking mode<select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}><option value="scheduled">Schedule with weekly capacity</option><option value="flexible">Flexible · owner and occasional helpers</option></select></label>{mode === "flexible" ? <><p className="subtle-label">Approve the work without weekly hours or a calculated finish date. Task dependencies, evidence and review still apply.</p><People members={members} owner={owner} helpers={helpers} onOwner={setOwner} onHelpers={setHelpers} /></> : <p className="subtle-label">A start date and available weekly capacity are required before approval.</p>}<Button type="submit" busy={busy}>Save working method</Button></form></section>;
+}
+export function TaskResponsibilities({ project, task, members, onSave }: { project: Project; task: Task; members: Member[]; onSave: Save }) {
+  const [owner, setOwner] = useState(task.ownerId ?? project.primaryOwnerId ?? ""); const [helpers, setHelpers] = useState((task.helperIds ?? project.helperIds ?? []).filter((id) => id !== owner));
+  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  return <form className="form-stack" style={{ marginTop: 24 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(""); try { await onSave({ action: "assignTask", version: project.version, taskId: task.id, ownerId: owner, helperIds: helpers }); } catch (error) { setError(error instanceof Error ? error.message : "Could not update responsibility"); } finally { setBusy(false); } }}><h3>Task responsibility</h3>{error ? <Message error>{error}</Message> : null}<People members={members} owner={owner} helpers={helpers} onOwner={setOwner} onHelpers={setHelpers} /><Button type="submit" busy={busy}>Save owner and helpers</Button></form>;
+}

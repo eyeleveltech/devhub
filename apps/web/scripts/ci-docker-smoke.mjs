@@ -40,7 +40,9 @@ try {
   }
   assert.ok(ready, "The Docker application did not become ready within 90 seconds");
 
-  execFileSync(process.execPath, ["tests/http-smoke.mjs"], { stdio: "inherit", env: { ...process.env, DEV_HUB_TEST_URL: base } });
+  const testCookie=execFileSync("docker",["exec",name,"node","--import","tsx","scripts/test-session.ts"],{encoding:"utf8"}).trim();
+  assert.match(testCookie,/^devhub_session=[A-Za-z0-9_-]+$/);
+  execFileSync(process.execPath, ["tests/http-smoke.mjs"], { stdio: "inherit", env: { ...process.env, DEV_HUB_TEST_URL: base,DEV_HUB_TEST_COOKIE:testCookie } });
   const hosted = await healthWithHost("devhub.ci.example");
   assert.equal(hosted.status, 200); assert.equal(JSON.parse(hosted.body).mode, "hosted");
   const blocked = await healthWithHost("unconfigured.example");

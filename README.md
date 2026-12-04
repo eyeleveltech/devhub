@@ -59,6 +59,7 @@ The workspace has one app, `@devhub/web`, and one shared package, `@devhub/desig
 | `pnpm test` | Run domain, storage and CLI tests |
 | `pnpm prepare:kit` | Regenerate the portable planning kit |
 | `pnpm test:docker` | Smoke-test an existing `devhub:ci` image |
+| `pnpm account:lead --login <user>` | Create or recover a Lead account (server shell) |
 
 GitHub Actions checks TypeScript/tests, Compose configuration, the production Docker build and isolated application workflows on main pushes and pull requests. See [CI details](docs/CONTINUOUS-INTEGRATION.md).
 
@@ -69,4 +70,4 @@ GitHub Actions checks TypeScript/tests, Compose configuration, the production Do
 - [Design manual](docs/design/DESIGN.md)
 - [Existing checkout and Docker migration](docs/guides/MONOREPO-MIGRATION.md)
 
-Local data is in `apps/web/data/dev-hub.sqlite`; optional credentials belong in `apps/web/.env.local`. Both are excluded from Git and Docker context. This is a single-lead alpha; assignment records do not provide authenticated staff accounts. Shared hosting requires its access controls to be addressed.
+Local data is in `apps/web/data/dev-hub.sqlite`; optional credentials belong in `apps/web/.env.local`. Both are excluded from Git and Docker context. Without sign-in configured the app runs in trusted local mode (loopback only). For team use and hosting, configure GitHub sign-in and create the first Lead with `pnpm account:lead`; see [Team sign-in and hosting](docs/guides/LOCAL-DEVELOPMENT.md#team-sign-in-and-hosting).

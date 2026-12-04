@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { allDeliverables, allTasks, milestoneDependencies, type Member, type Milestone, type Project, type ProjectAction, today } from "./model";
+import { allDeliverables, allTasks, milestoneDependencies, projectRepositories, taskStateNames, type CodeEvidence, type Member, type Milestone, type Project, type ProjectAction, today } from "./model";
 import { validateGraph } from "./planning";
 import { schedulePlan } from "./scheduler";
 
@@ -14,8 +14,33 @@ export function repositoryUrl(value: string): string {
   return `https://github.com${url.pathname.replace(/\/$/, "").replace(/\.git$/, "")}`;
 }
 export function refreshSchedule(project: Project, members: Member[], others: Project[]) {
-  const reservations = others.filter((p) => p.status === "active" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  if (project.trackingMode === "flexible") return flexiblePlan(project);
+  const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
   return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations);
+}
+export function codeLinkFor(project:Project,value:string):CodeEvidence {
+  let url:URL;try{url=new URL(value);}catch{throw new AppError("Use a GitHub issue or pull request URL");}
+  const match=url.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/([1-9]\d*)\/?$/);
+  if(url.protocol!=="https:"||url.hostname!=="github.com"||url.username||url.password||url.port||url.search||url.hash||!match)throw new AppError("Use the canonical HTTPS GitHub issue or pull request URL");
+  const repositoryUrl=`https://github.com/${match[1]}/${match[2]}`;
+  if(!projectRepositories(project).some(r=>r.url.toLowerCase()===repositoryUrl.toLowerCase()))throw new AppError("Connect this repository to the project before linking its work");
+  const number=Number(match[4]);if(!Number.isSafeInteger(number))throw new AppError("Invalid GitHub work number");
+  return {url:`${repositoryUrl}/${match[3]}/${number}`,repositoryUrl,kind:match[3]==="pull"?"pull":"issue",number};
+}
+export function flexiblePlan(project: Project) {
+  const plan = structuredClone(project.plan);
+  for (const task of allTasks(plan)) {
+    task.startDate = null; task.dueDate = null; task.allocations = [];
+    task.ownerId ??= project.primaryOwnerId ?? null;
+  }
+  plan.forecastDate = null;
+  plan.scheduleWarnings = ["Flexible tracking: no weekly capacity reserved and no calculated delivery date."];
+  return plan;
+}
+function validatePeople(owner: string | null | undefined, helpers: string[], members: Member[]) {
+  if (!owner || !members.some((m) => m.id === owner)) throw new AppError("Choose an existing primary owner");
+  if (new Set(helpers).size !== helpers.length || helpers.includes(owner)) throw new AppError("Choose each helper once, separately from the owner");
+  if (helpers.some((id) => !members.some((m) => m.id === id))) throw new AppError("Choose existing team members as helpers");
 }
 export function applyAction(source: Project, action: ProjectAction, members: Member[], others: Project[]): { project: Project; message: string } {
   if (source.version !== action.version) throw new AppError("This project changed while you were editing. Refresh and review the latest version.", 409);
@@ -36,7 +61,26 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
   if ("taskId" in action && !task || "milestoneId" in action && !milestone) throw new AppError("The selected item no longer exists", 404);
   let message = "Project updated";
   function draftOnly() { if (project.status !== "draft") throw new AppError("An approved plan is locked. Use the Revisions tab on imported projects to propose scope changes."); }
-  if (action.action === "editTask" && task) {
+  if (action.action === "repositories") {
+    const urls=action.repositoryUrls.map(repositoryUrl);if(urls.some(url=>!url)||new Set(urls.map(u=>u.toLowerCase())).size!==urls.length)throw new AppError("Connect each repository once");
+    const previous=projectRepositories(project);const used=allTasks(project.plan).filter(t=>t.codeLink).map(t=>t.codeLink!.repositoryUrl.toLowerCase());if(used.some(url=>!urls.some(u=>u.toLowerCase()===url)))throw new AppError("Remove or update linked task evidence before disconnecting its repository");
+    project.repositories=urls.map(url=>previous.find(r=>r.url.toLowerCase()===url.toLowerCase())??{url,syncedAt:null,error:null,defaultBranch:null,prs:[]});project.repository=project.repositories[0]??null;message="Project repositories updated";
+  } else if(action.action === "linkCode" && task) {
+    task.codeLink=action.url?codeLinkFor(project,action.url):undefined;message=`${task.key}: GitHub evidence link updated; acceptance unchanged`;
+  } else if (action.action === "setTracking") {
+    draftOnly();
+    if (action.trackingMode === "flexible") validatePeople(action.primaryOwnerId, action.helperIds, members);
+    Object.assign(project, { trackingMode: action.trackingMode, primaryOwnerId: action.primaryOwnerId, helperIds: action.helperIds });
+    for (const t of allTasks(project.plan)) if (!t.ownerLocked) t.ownerId = null;
+    project.plan = refreshSchedule(project, members, others);
+    message = action.trackingMode === "flexible" ? "Flexible tracking selected; no calendar commitment or capacity reservation" : "Capacity scheduling selected";
+  } else if (action.action === "assignTask" && task) {
+    if (project.status !== "draft" && project.trackingMode !== "flexible") throw new AppError("Approved scheduled assignments require a reviewed plan revision");
+    validatePeople(action.ownerId, action.helperIds, members);
+    Object.assign(task, { ownerId: action.ownerId, ownerLocked: true, helperIds: action.helperIds });
+    if (project.status === "draft") project.plan = refreshSchedule(project, members, others);
+    message = `${task.key}: owner and helpers updated`;
+  } else if (action.action === "editTask" && task) {
     draftOnly();
     if (action.highHours < action.lowHours) throw new AppError("The high estimate must be at least the low estimate");
     if (action.ownerId && !members.some((m) => m.id === action.ownerId)) throw new AppError("Choose an existing team member");
@@ -66,11 +110,14 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     draftOnly();
     if (plan.assumptions.some((a) => a.blocking && !a.resolved)) throw new AppError("Review and confirm the blocking assumptions before approving");
     const overdue = others.filter((p) => p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()));
-    if (overdue) throw new AppError("Another active project has overdue unfinished work. Review that work before reserving new capacity.");
+    if (overdue && project.trackingMode !== "flexible") throw new AppError("Another active project has overdue unfinished work. Review that work before reserving new capacity.");
     project.plan = refreshSchedule(project, members, others);
-    if (!project.plan.forecastDate) throw new AppError(project.plan.scheduleWarnings[0] ?? "Add start date, team availability and valid assignments before approval");
-    if (project.targetDate && project.plan.forecastDate > project.targetDate && !action.acknowledgeRisk) throw new AppError("The forecast misses the target. Adjust the plan or explicitly acknowledge the schedule risk.");
-    project.status = "active"; message = "Plan approved and capacity reserved";
+    if (project.trackingMode === "flexible") {
+      validatePeople(project.primaryOwnerId, project.helperIds ?? [], members);
+      for (const t of allTasks(project.plan)) validatePeople(t.ownerId, (t.helperIds ?? project.helperIds ?? []).filter((id) => id !== t.ownerId), members);
+    } else if (!project.plan.forecastDate) throw new AppError(project.plan.scheduleWarnings[0] ?? "Add start date, team availability and valid assignments before approval");
+    if (project.targetDate && project.plan.forecastDate && project.plan.forecastDate > project.targetDate && !action.acknowledgeRisk) throw new AppError("The forecast misses the target. Adjust the plan or explicitly acknowledge the schedule risk.");
+    project.status = "active"; message = project.trackingMode === "flexible" ? "Flexible plan approved; responsibility confirmed without a calendar commitment" : "Plan approved and capacity reserved";
   } else if (action.action === "task" && task) {
     if (project.status !== "active") throw new AppError("Approve this plan before starting work");
     const allowed = { ready: ["ready", "in_progress"], in_progress: ["in_progress", "in_review"], in_review: ["in_review", "in_progress", "done"], done: ["done", "in_progress"] };
@@ -85,8 +132,12 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
       deliverable.acceptedAt = null; deliverable.checks.forEach((c) => { c.passed = false; });
       invalidateSignOff(container);
     }
+    const before = { status: task.status, blocker: task.blocker };
     Object.assign(task, { status: action.status, evidenceUrl: action.evidenceUrl, notes: action.notes, blocker: action.blocker });
-    message = `${task.key}: ${action.status.replaceAll("_", " ")}`;
+    const transitions: Record<string, string> = { "ready>in_progress": "work started", "in_progress>in_review": "submitted for review", "in_review>done": "accepted", "in_review>in_progress": "changes requested", "done>in_progress": "reopened" };
+    const parts = [before.status !== action.status ? transitions[`${before.status}>${action.status}`] ?? taskStateNames[action.status].toLowerCase() : "",
+      action.blocker && action.blocker !== before.blocker ? `blocked: ${action.blocker.slice(0, 120)}` : !action.blocker && before.blocker ? "unblocked" : ""].filter(Boolean);
+    message = `${task.key}: ${parts.join("; ") || "notes and evidence updated"}`;
   } else if (action.action === "review") {
     if (project.status !== "active") throw new AppError("Approve the plan before reviewing delivery");
     const container = plan.milestones.find((m) => m.deliverables.some((d) => d.id === action.deliverableId));
@@ -103,8 +154,13 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     } else {
       if (!action.notes) throw new AppError("Explain what needs to change");
       deliverable.acceptedAt = null;
-      const reviewTask = deliverable.tasks.at(-1)!;
-      reviewTask.status = "in_progress"; reviewTask.notes = action.notes;
+      const reviewTask = action.reopenTaskId ? deliverable.tasks.find((t) => t.id === action.reopenTaskId) : deliverable.tasks.at(-1);
+      if (!reviewTask) throw new AppError("Choose a task from this deliverable to reopen");
+      // Keep the developer's own notes beneath the requested changes rather than replacing them.
+      const feedback = `Changes requested: ${action.notes}`;
+      reviewTask.status = "in_progress"; reviewTask.notes = (reviewTask.notes && !reviewTask.notes.startsWith(feedback) ? `${feedback}
+
+Earlier notes: ${reviewTask.notes}` : feedback).slice(0, 2000);
       invalidateSignOff(container);
     }
     deliverable.checks.forEach((check) => { check.passed = action.checks.includes(check.id); });
@@ -117,7 +173,9 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     milestone.signedOffAt = new Date().toISOString(); message = `Milestone signed off: ${milestone.title}`;
   } else if (action.action === "repository") {
     const url = repositoryUrl(action.repositoryUrl);
-    project.repository = url ? { url, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null;
+    if(allTasks(project.plan).some(t=>t.codeLink)&&projectRepositories(project).some(r=>r.url===project.repository?.url)&&url!==project.repository?.url)throw new AppError("Use the repository list to preserve linked work when changing repositories");
+    project.repository = url ? projectRepositories(project).find(r=>r.url===url)??{ url, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null;
+    project.repositories=[...(project.repository?[project.repository]:[]),...projectRepositories(source).filter(r=>r.url!==source.repository?.url&&r.url!==url)];
     message = url ? "Repository link updated; refresh to retrieve metadata" : "Repository link removed";
   }
   validateGraph(project.plan);

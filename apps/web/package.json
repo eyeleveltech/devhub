@@ -2,7 +2,9 @@
   "name": "@devhub/web",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "predev": "node scripts/prepare-planning-kit.mjs",
     "dev": "next dev --hostname 127.0.0.1 --port 3100",
@@ -13,7 +15,8 @@
     "prepare:kit": "node scripts/prepare-planning-kit.mjs",
     "validate:plan": "tsx src/cli/validate-plan.ts",
     "format:export": "tsx scripts/export-plan-format.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "account:lead": "tsx scripts/provision-lead.ts"
   },
   "dependencies": {
     "@devhub/design-tokens": "workspace:*",
@@ -21,17 +24,17 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "^4.6.0",
-    "lucide-react": "latest",
-    "openai": "latest"
+    "lucide-react": "^1.85.0",
+    "openai": "^7.66.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.0",
     "tailwindcss": "^4.3.0",
     "typescript": "^5.9.3",
     "@types/node": "^26.0.0",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "tsx": "latest"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.15"
   },
   "packageManager": "pnpm@11.21.0"
 }

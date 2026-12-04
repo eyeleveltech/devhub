@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { allTasks, today, type Activity, type Member, type Plan, type Project, type ProjectAction, type ProjectInput, type Repository } from "./model";
+import { allTasks, today, projectRepositories, type CodeEvidence, type Activity, type Member, type Plan, type Project, type ProjectAction, type ProjectInput, type Repository } from "./model";
 import { resolveFeatureScopes } from "./planning";
 import { hydrateImportedPlan, importFingerprint, importedProjectInput, validatePlanDocument } from "./plan-import";
 import { AppError, applyAction, refreshSchedule, repositoryUrl } from "./workflow";
@@ -11,11 +11,11 @@ import { assertRevisionApplicable, currentPlanDocument, prepareRevision, type Re
 type Row = { id: string; document: string; version: number; created_at: string; updated_at: string };
 export class WorkspaceStore {
   readonly db: DatabaseSync;
-  constructor(databasePath: string) {
+  constructor(readonly databasePath: string) {
     if (databasePath !== ":memory:") mkdirSync(path.dirname(databasePath), { recursive: true });
     this.db = new DatabaseSync(databasePath);
     const schemaVersion = Number((this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version);
-    if (schemaVersion > 2) { this.db.close(); throw new Error("This workspace needs a newer Dev Hub version"); }
+    if (schemaVersion > 3) { this.db.close(); throw new Error("This workspace needs a newer Dev Hub version"); }
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS team (id TEXT PRIMARY KEY, document TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, document TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -24,7 +24,7 @@ export class WorkspaceStore {
       CREATE TABLE IF NOT EXISTS plan_revisions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), status TEXT NOT NULL CHECK(status IN ('pending','applied','dismissed')), base_fingerprint TEXT NOT NULL, document TEXT NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL, applied_at TEXT, previous_document TEXT, previous_plan TEXT, previous_version INTEGER);
       CREATE UNIQUE INDEX IF NOT EXISTS one_pending_revision ON plan_revisions(project_id) WHERE status='pending';
       CREATE INDEX IF NOT EXISTS revisions_project ON plan_revisions(project_id, created_at);`);
-    if (schemaVersion < 2) this.db.exec("PRAGMA user_version=2;");
+    if (schemaVersion < 3) this.db.exec("PRAGMA user_version=3;");
   }
   close() { this.db.close(); }
   private transaction<T>(callback: () => T): T {
@@ -140,9 +140,9 @@ export class WorkspaceStore {
       const prepared = prepareRevision(source, value, this.members(), this.projects()); assertRevisionApplicable(prepared.report);
       const next = prepared.project;
       if (source.status === "active") {
-        if (!next.plan.forecastDate) throw new AppError(next.plan.scheduleWarnings[0] ?? "The revised plan needs feasible capacity before approval");
+        if (next.trackingMode !== "flexible" && !next.plan.forecastDate) throw new AppError(next.plan.scheduleWarnings[0] ?? "The revised plan needs feasible capacity before approval");
         if (prepared.report.missesTarget && !input.acknowledgeRisk) throw new AppError("The revised forecast misses the target. Explicitly acknowledge the schedule risk.");
-        if (prepared.report.changes.some((c) => c.kind === "task") && this.projects().filter((p) => p.id !== id && p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()))) throw new AppError("Another active project has overdue unfinished work. Review it before reserving revised capacity.");
+        if (next.trackingMode !== "flexible" && prepared.report.changes.some((c) => c.kind === "task") && this.projects().filter((p) => p.id !== id && p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()))) throw new AppError("Another active project has overdue unfinished work. Review it before reserving revised capacity.");
         next.plan.assumptions.forEach((a) => { if (a.blocking) a.resolved = true; });
       }
       next.importedPlan!.fileName = input.proposalId ? pending!.fileName : input.fileName!;
@@ -163,21 +163,24 @@ export class WorkspaceStore {
       this.record(id, "Plan revision dismissed; active work unchanged");
     });
   }
-  act(id: string, action: ProjectAction): Project {
+  act(id: string, action: ProjectAction, actor?: string): Project {
     return this.transaction(() => {
       const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id));
-      return this.persist(project, message);
+      return this.persist(project, actor ? `${message} · by ${actor}` : message);
     });
   }
   updateRepository(id: string, expectedVersion: number, result: Repository): Project {
     return this.transaction(() => {
       const project = this.project(id);
-      if (project.version !== expectedVersion || project.repository?.url !== result.url) throw new AppError("The project changed during the refresh. Try again.", 409);
-      project.repository = result;
+      if (project.version !== expectedVersion || !projectRepositories(project).some(r=>r.url===result.url)) throw new AppError("The project changed during the refresh. Try again.", 409);
+      project.repositories=projectRepositories(project).map(r=>r.url===result.url?result:r);
+      project.repository = project.repositories[0]??null;
       return this.persist(project, result.error ? "Repository refresh failed; previous evidence retained" : "Repository metadata and open pull requests refreshed");
     });
   }
-  exportData() { return this.transaction(() => ({ format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.projects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })) })); }
+  updateCodeEvidence(id:string,expectedVersion:number,taskId:string,result:CodeEvidence){return this.transaction(()=>{const project=this.project(id),task=allTasks(project.plan).find(t=>t.id===taskId);if(project.version!==expectedVersion||!task||task.codeLink?.url!==result.url)throw new AppError("The task changed during refresh. Refresh and retry.",409);task.codeLink=result;return this.persist(project,result.error?"GitHub task evidence refresh failed; previous successful data retained":"GitHub task evidence refreshed; task acceptance unchanged");});}
+  readExport() { return { format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.projects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })) }; }
+  exportData() { return this.transaction(() => this.readExport()); }
 }
 
 let store: WorkspaceStore | undefined;
