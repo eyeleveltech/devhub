@@ -48,6 +48,38 @@ export class WorkspaceStore {
       return member;
     });
   }
+  /**
+   * Removes a team member who has no delivery history. Backups must stay restorable, and restore rejects
+   * work that points at a missing member, so approved work, manual draft assignments and linked
+   * sign-in accounts block removal. Automatic draft assignments are recalculated without them.
+   */
+  removeMember(id: string): void {
+    this.transaction(() => {
+      const member = this.members().find((m) => m.id === id);
+      if (!member) throw new AppError("Team member not found", 404);
+      const hasAccounts = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='auth_accounts'").get();
+      if (hasAccounts && this.db.prepare("SELECT 1 FROM auth_accounts WHERE member_id=?").get(id)) throw new AppError(`${member.name} has a linked GitHub account. Remove it in Settings first.`, 409);
+      const blocking: string[] = [];
+      for (const project of this.projects()) {
+        const tasks = allTasks(project.plan);
+        const helps = (ids?: string[]) => Boolean(ids?.includes(id));
+        const historic = project.status === "active"
+          ? tasks.some((t) => t.ownerId === id || helps(t.helperIds) || t.allocations.some((a) => a.memberId === id))
+          : tasks.some((t) => t.ownerLocked && t.ownerId === id || helps(t.helperIds));
+        if (historic || project.primaryOwnerId === id || helps(project.helperIds)) blocking.push(project.title);
+      }
+      if (blocking.length) throw new AppError(`${member.name} is assigned in ${blocking.slice(0, 3).join(", ")}${blocking.length > 3 ? ` and ${blocking.length - 3} more` : ""}. Reassign that work, or set their hours to 0 to keep their history.`, 409);
+      this.db.prepare("DELETE FROM team WHERE id=?").run(id);
+      const members = this.members(); const projects = this.projects();
+      for (const project of projects.filter((p) => p.status === "draft")) {
+        const tasks = allTasks(project.plan);
+        if (!tasks.some((t) => t.ownerId === id || t.allocations.some((a) => a.memberId === id))) continue;
+        for (const t of tasks) { if (t.ownerId === id) t.ownerId = null; t.allocations = t.allocations.filter((a) => a.memberId !== id); }
+        project.plan = refreshSchedule(project, members, projects);
+        this.persist(project, `Draft forecast refreshed after ${member.name} left the team`);
+      }
+    });
+  }
   private decode(row: Row): Project {
     return { ...JSON.parse(row.document), id: row.id, version: row.version, createdAt: row.created_at, updatedAt: row.updated_at };
   }

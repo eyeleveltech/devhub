@@ -22,7 +22,7 @@ test("tasks with unfinished prerequisites read as waiting, not ready, and late w
   assert.equal(taskBadge(project.plan, dependent).label, "Blocked", "a blocker outranks lateness");
 });
 
-test("requesting deliverable changes reopens the chosen task and keeps the developer's notes", () => {
+test("requesting deliverable changes reopens the chosen task and keeps the developer's notes intact", () => {
   const project = active();
   const deliverable = allDeliverables(project.plan).find((d) => d.tasks.length > 1)!;
   for (const t of deliverable.tasks) Object.assign(t, { status: "done", notes: `Built ${t.key}` });
@@ -30,8 +30,8 @@ test("requesting deliverable changes reopens the chosen task and keeps the devel
   const { project: next, message } = applyAction(project, { action: "review", version: 1, deliverableId: deliverable.id, decision: "changes", checks: [], evidenceUrl: "", revision: "", notes: "Fix the mobile spacing", reopenTaskId: first.id }, members, []);
   const reopened = allTasks(next.plan).find((t) => t.id === first.id)!;
   assert.equal(reopened.status, "in_progress");
-  assert.match(reopened.notes, /^Changes requested: Fix the mobile spacing/);
-  assert.match(reopened.notes, new RegExp(`Built ${first.key}`));
+  assert.equal(reopened.notes, `Built ${first.key}`, "developer notes are untouched");
+  assert.equal(reopened.reviewNotes, "Deliverable change request: Fix the mobile spacing");
   for (const t of rest) assert.equal(allTasks(next.plan).find((x) => x.id === t.id)!.status, "done", "other tasks stay accepted");
   assert.match(message, /Changes requested/);
   assert.throws(() => applyAction(project, { action: "review", version: 1, deliverableId: deliverable.id, decision: "changes", checks: [], evidenceUrl: "", revision: "", notes: "x", reopenTaskId: "not-in-this-deliverable" }, members, []), /Choose a task/);
@@ -48,5 +48,51 @@ test("task activity describes what changed, and stored activity names the actor"
   const draft = store.createProject(input, generateLocalPlan(input));
   store.act(draft.id, { action: "resolveAssumption", version: draft.version, index: 0, resolved: true }, "octo-lead");
   assert.match(store.activity(draft.id)[0].message, / · by octo-lead$/);
+  store.close();
+});
+
+test("task review decisions need the Lead's own feedback, kept apart from developer notes", async () => {
+  const { assertProjectAction } = await import("../src/lib/accounts");
+  const project = active(); const task = allTasks(project.plan).find((t) => !t.dependsOn.length)!;
+  Object.assign(task, { status: "in_review", notes: "Implemented and tested locally", ownerId: "dev" });
+  const base = { action: "task" as const, version: 1, taskId: task.id, evidenceUrl: "", notes: task.notes, blocker: "" };
+  assert.throws(() => applyAction(project, { ...base, status: "done" }, members, []), /review feedback/, "pre-filled developer notes no longer count as a review");
+  assert.throws(() => applyAction(project, { ...base, status: "in_progress" }, members, []), /what needs to change/);
+  const accepted = applyAction(project, { ...base, status: "done", reviewNotes: "Verified on staging" }, members, []).project;
+  const done = allTasks(accepted.plan).find((t) => t.id === task.id)!;
+  assert.equal(done.notes, "Implemented and tested locally"); assert.equal(done.reviewNotes, "Verified on staging");
+  assert.throws(() => applyAction(accepted, { ...base, status: "in_progress", notes: done.notes }, members, []), /reopened/);
+
+  const developer = { id: "a", githubId: 1, login: "dev", memberId: "dev", role: "developer" as const, projectIds: [project.id], disabled: false };
+  Object.assign(task, { status: "in_progress" });
+  assert.throws(() => assertProjectAction(developer, project, { ...base, status: "in_progress", reviewNotes: "Self-approved" }), /Only a Lead/);
+  assert.doesNotThrow(() => assertProjectAction(developer, project, { ...base, status: "in_review" }));
+});
+
+test("members without history can be removed; history, manual assignments and accounts block removal", async () => {
+  const { AccountStore } = await import("../src/lib/accounts");
+  const { validateWorkspaceBackup } = await import("../src/lib/workspace-backup");
+  const store = new WorkspaceStore(":memory:");
+  const lead = store.saveMember({ name: "Lead", role: "Lead", hoursPerWeek: 30 });
+  const temp = store.saveMember({ name: "Contractor", role: "Full-stack", hoursPerWeek: 30 });
+  const draft = store.createProject({ ...input, startDate: "2030-01-07" }, generateLocalPlan(input));
+  assert.ok(allTasks(draft.plan).some((t) => t.ownerId === temp.id), "fixture: the scheduler gave the contractor automatic draft work");
+
+  store.removeMember(temp.id);
+  assert.deepEqual(store.members().map((m) => m.id), [lead.id]);
+  const refreshed = store.project(draft.id);
+  assert.ok(allTasks(refreshed.plan).every((t) => t.ownerId !== temp.id && t.allocations.every((a) => a.memberId !== temp.id)), "automatic draft work is reassigned");
+  assert.doesNotThrow(() => validateWorkspaceBackup(JSON.parse(JSON.stringify(store.exportData()))), "the workspace stays restorable");
+
+  const locked = store.saveMember({ name: "Designer", role: "Designer", hoursPerWeek: 10 });
+  const current = store.project(draft.id); // adding a member recalculated the draft
+  const task = allTasks(current.plan)[0];
+  store.act(draft.id, { action: "editTask", version: current.version, taskId: task.id, title: task.title, lowHours: task.lowHours, highHours: task.highHours, ownerId: locked.id });
+  assert.throws(() => store.removeMember(locked.id), /assigned in Company website/);
+
+  const linked = store.saveMember({ name: "Linked", role: "Backend", hoursPerWeek: 0 });
+  new AccountStore(store).provision({ githubId: 55, login: "linked", memberId: linked.id, role: "developer", projectIds: [] });
+  assert.throws(() => store.removeMember(linked.id), /linked GitHub account/);
+  assert.throws(() => store.removeMember("00000000-0000-4000-8000-000000000000"), /not found/);
   store.close();
 });

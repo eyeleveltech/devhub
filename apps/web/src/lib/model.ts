@@ -84,6 +84,8 @@ export type Task = z.infer<typeof taskContent> & {
   allocations: Allocation[];
   evidenceUrl: string;
   notes: string;
+  /** The Lead's latest review decision feedback. Kept apart from the developer's own notes. */
+  reviewNotes?: string;
   blocker: string;
   platforms?: Platform[];
 };
@@ -192,7 +194,7 @@ export const projectAction = z.discriminatedUnion("action", [
   z.object({ ...version, action: z.literal("editDeliverable"), deliverableId: z.string(), title: z.string().trim().min(3).max(160), checks: z.array(z.string().trim().min(5).max(300)).min(1).max(8) }),
   z.object({ ...version, action: z.literal("setSchedule"), startDate: z.union([isoDate, z.literal("")]), targetDate: z.union([isoDate, z.literal("")]) }),
   z.object({ ...version, action: z.literal("approve"), acknowledgeRisk: z.boolean() }),
-  z.object({ ...version, action: z.literal("task"), taskId: z.string(), status: z.enum(states), evidenceUrl: evidence, notes: z.string().trim().max(2000), blocker: z.string().trim().max(500) }),
+  z.object({ ...version, action: z.literal("task"), taskId: z.string(), status: z.enum(states), evidenceUrl: evidence, notes: z.string().trim().max(2000), reviewNotes: z.string().trim().max(2000).optional(), blocker: z.string().trim().max(500) }),
   z.object({ ...version, action: z.literal("review"), deliverableId: z.string(), decision: z.enum(["accept", "changes"]), checks: z.array(z.string()).max(8), evidenceUrl: evidence, revision: z.string().trim().max(120), notes: z.string().trim().max(2000), reopenTaskId: z.string().optional() }),
   z.object({ ...version, action: z.literal("signOff"), milestoneId: z.string() }),
   z.object({ ...version, action: z.literal("repository"), repositoryUrl: z.string().trim().max(240) }),

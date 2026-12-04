@@ -87,13 +87,15 @@ Sign-in turns on when any of these is true: the GitHub OAuth variables are set, 
 
    ```sh
    pnpm account:lead --login <github-username> --name "Your Name"
-   # Docker: docker compose exec devhub pnpm account:lead --login <github-username>
+   # Docker: docker compose exec -u node devhub node --import tsx scripts/provision-lead.ts --login <github-username>
    ```
 
    It links to an existing member with that name or creates one. Running it again is safe.
 4. Sign in, then add the rest of the team in **Settings → GitHub accounts and access**.
 
 Protections in place: PKCE and one-use state bound to the browser, hashed 7-day server sessions in HTTP-only cookies, same-origin checks on every change, a nonce-based Content Security Policy and frame blocking, per-account rate limits on AI planning, GitHub refreshes, account changes and restores, and a cap on pending sign-ins.
+
+Docker: the container runs as the unprivileged `node` user (UID 1000). On its first start after upgrading, the entrypoint hands the existing data volume (host `./dev-hub/data` by default) to that user, so those host files become owned by UID 1000. Nothing is moved or rewritten. Run maintenance commands in the container with `-u node`, as above; a command run as root can leave SQLite files the application cannot write until the next restart repairs them.
 
 Hosting notes: put Dev Hub behind a TLS-terminating reverse proxy that forwards the original `Host` header (and `X-Forwarded-Proto: https`). Do not rewrite `Host` to `localhost`: a local host with no sign-in configured would put the instance in trusted local mode.
 

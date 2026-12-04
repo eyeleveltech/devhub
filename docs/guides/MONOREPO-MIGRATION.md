@@ -26,6 +26,8 @@ Compose reads legacy `dev-hub/.env.local`, then `apps/web/.env.local`, when pres
 
 Rebuild the existing Compose service normally. Do not move the host database merely because source moved. Verify project/team counts after the container is healthy.
 
+The image now runs as the unprivileged `node` user. Its first start hands the mounted data directory to UID 1000 (ownership only; no files move). Take the usual consistent backup before rebuilding, and run in-container commands with `docker compose exec -u node`.
+
 For a new Docker installation using the new local data location, set this root Compose variable before starting:
 
 ```dotenv

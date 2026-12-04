@@ -115,7 +115,7 @@ test("deliverable acceptance requires every task, every check and versioned evid
   const signed = applyAction(accepted, { action: "signOff", version: 1, milestoneId: p.plan.milestones[0].id }, members, []).project;
   assert.ok(signed.plan.milestones[0].signedOffAt);
   const firstTask = allTasks(signed.plan)[0];
-  const reopened = applyAction(signed, { action: "task", version: 1, taskId: firstTask.id, status: "in_progress", evidenceUrl: "", notes: "Scope changed after review", blocker: "" }, members, []).project;
+  const reopened = applyAction(signed, { action: "task", version: 1, taskId: firstTask.id, status: "in_progress", evidenceUrl: "", notes: "", reviewNotes: "Scope changed after review", blocker: "" }, members, []).project;
   assert.equal(reopened.plan.milestones[0].signedOffAt, null);
   assert.equal(reopened.plan.milestones[0].deliverables[0].acceptedAt, null);
 });

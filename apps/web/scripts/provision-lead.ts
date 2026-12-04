@@ -5,7 +5,7 @@
 //
 //   pnpm account:lead --login <github-username> [--name "Team member name"] [--github-id <numeric id>]
 //
-// Docker: docker compose exec devhub pnpm account:lead --login <github-username>
+// Docker (run as the app user): docker compose exec -u node devhub node --import tsx scripts/provision-lead.ts --login <github-username>
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { getStore } from "../src/lib/store";

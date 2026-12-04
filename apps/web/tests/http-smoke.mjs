@@ -42,7 +42,7 @@ for (let index = 0; index < project.plan.assumptions.length; index++) ({ project
 assert.equal(project.status, "active");
 const first = project.plan.milestones[0].deliverables[0];
 for (const task of first.tasks) {
-  for (const status of ["in_progress", "in_review", "done"]) ({ project } = await call(route, { action: "task", version: project.version, taskId: task.id, status, evidenceUrl: "https://example.com/spec", notes: "Verified smoke-test evidence", blocker: "" }, "PATCH"));
+  for (const status of ["in_progress", "in_review", "done"]) ({ project } = await call(route, { action: "task", version: project.version, taskId: task.id, status, evidenceUrl: "https://example.com/spec", notes: "Verified smoke-test evidence", ...(status === "done" ? { reviewNotes: "Smoke-test review" } : {}), blocker: "" }, "PATCH"));
 }
 ({ project } = await call(route, { action: "review", version: project.version, deliverableId: first.id, decision: "accept", checks: first.checks.map((c) => c.id), evidenceUrl: "https://example.com/spec", revision: "smoke-r1", notes: "Checked agreed scope" }, "PATCH"));
 ({ project } = await call(route, { action: "signOff", version: project.version, milestoneId: project.plan.milestones[0].id }, "PATCH"));

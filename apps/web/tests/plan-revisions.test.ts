@@ -27,7 +27,7 @@ function activate(store: WorkspaceStore, source: Project) {
 }
 function completeBuild(store: WorkspaceStore, source: Project) {
   let project = source; const d = project.plan.milestones[0].deliverables[0];
-  for (const task of d.tasks) for (const status of ["in_progress", "in_review", "done"] as const) project = store.act(project.id, { action: "task", version: project.version, taskId: task.id, status, evidenceUrl: "https://example.com/preview", notes: "Reviewed recorded behavior and test evidence", blocker: "" });
+  for (const task of d.tasks) for (const status of ["in_progress", "in_review", "done"] as const) project = store.act(project.id, { action: "task", version: project.version, taskId: task.id, status, evidenceUrl: "https://example.com/preview", notes: "Reviewed recorded behavior and test evidence", ...(status === "done" ? { reviewNotes: "Checked the recorded behavior" } : {}), blocker: "" });
   project = store.act(project.id, { action: "review", version: project.version, deliverableId: d.id, decision: "accept", checks: d.checks.map((c) => c.id), evidenceUrl: "https://example.com/preview", revision: "r1", notes: "Accepted against all checks" });
   return store.act(project.id, { action: "signOff", version: project.version, milestoneId: project.plan.milestones[0].id });
 }

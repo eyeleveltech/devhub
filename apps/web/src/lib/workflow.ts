@@ -124,8 +124,10 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     if (!allowed[task.status].includes(action.status)) throw new AppError("Use Start work, Submit for review, then Accept task in order");
     if (action.status !== "ready" && task.dependsOn.some((id) => allTasks(plan).find((t) => t.id === id)?.status !== "done")) throw new AppError("Complete this task's dependencies before proceeding");
     if (action.status === "in_review" && !action.evidenceUrl && !action.notes) throw new AppError("Add a working evidence link or completion notes before submitting");
-    if (action.status === "done" && (!action.notes || action.blocker)) throw new AppError("Record review notes and resolve the blocker before accepting the task");
-    if (task.status === "done" && action.status === "in_progress" && !action.notes) throw new AppError("Explain why accepted work is being reopened");
+    // Lead decisions record their own feedback, never the developer's notes.
+    const decision = task.status === "in_review" && action.status === "done" ? "accept" : task.status === "in_review" && action.status === "in_progress" ? "changes" : task.status === "done" && action.status === "in_progress" ? "reopen" : null;
+    if (decision && !action.reviewNotes) throw new AppError(decision === "accept" ? "Record review feedback before accepting the task" : decision === "changes" ? "Explain what needs to change" : "Explain why accepted work is being reopened");
+    if (action.status === "done" && action.blocker) throw new AppError("Resolve the blocker before accepting the task");
     const container = plan.milestones.find((m) => m.deliverables.some((d) => d.tasks.some((t) => t.id === task.id)))!;
     const deliverable = container.deliverables.find((d) => d.tasks.some((t) => t.id === task.id))!;
     if (deliverable.acceptedAt && (action.status !== "done" || action.evidenceUrl !== task.evidenceUrl || action.notes !== task.notes || action.blocker !== task.blocker)) {
@@ -134,6 +136,7 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     }
     const before = { status: task.status, blocker: task.blocker };
     Object.assign(task, { status: action.status, evidenceUrl: action.evidenceUrl, notes: action.notes, blocker: action.blocker });
+    if (action.reviewNotes !== undefined) task.reviewNotes = action.reviewNotes;
     const transitions: Record<string, string> = { "ready>in_progress": "work started", "in_progress>in_review": "submitted for review", "in_review>done": "accepted", "in_review>in_progress": "changes requested", "done>in_progress": "reopened" };
     const parts = [before.status !== action.status ? transitions[`${before.status}>${action.status}`] ?? taskStateNames[action.status].toLowerCase() : "",
       action.blocker && action.blocker !== before.blocker ? `blocked: ${action.blocker.slice(0, 120)}` : !action.blocker && before.blocker ? "unblocked" : ""].filter(Boolean);
@@ -156,11 +159,8 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
       deliverable.acceptedAt = null;
       const reviewTask = action.reopenTaskId ? deliverable.tasks.find((t) => t.id === action.reopenTaskId) : deliverable.tasks.at(-1);
       if (!reviewTask) throw new AppError("Choose a task from this deliverable to reopen");
-      // Keep the developer's own notes beneath the requested changes rather than replacing them.
-      const feedback = `Changes requested: ${action.notes}`;
-      reviewTask.status = "in_progress"; reviewTask.notes = (reviewTask.notes && !reviewTask.notes.startsWith(feedback) ? `${feedback}
-
-Earlier notes: ${reviewTask.notes}` : feedback).slice(0, 2000);
+      // The feedback goes to the reviewer field; the developer's own notes stay as written.
+      reviewTask.status = "in_progress"; reviewTask.reviewNotes = `Deliverable change request: ${action.notes}`.slice(0, 2000);
       invalidateSignOff(container);
     }
     deliverable.checks.forEach((check) => { check.passed = action.checks.includes(check.id); });
