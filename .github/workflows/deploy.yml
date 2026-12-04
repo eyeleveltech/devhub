@@ -45,7 +45,12 @@ jobs:
             exit 0
           fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # Keys copied from a Windows terminal carry CR line endings, which OpenSSH cannot read.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a readable private key. Paste the whole output of 'cat /root/devhub-deploy-key', from -----BEGIN OPENSSH PRIVATE KEY----- to -----END OPENSSH PRIVATE KEY-----, keeping its line breaks."
+            exit 1
+          fi
           # Pin the server's host key under exactly the name ssh will use. Only the key type and key are taken
           # from the secret, so "ssh-ed25519 AAAA..." alone, or a line naming the host differently, both work.
           port="${DEPLOY_PORT:-22}"
