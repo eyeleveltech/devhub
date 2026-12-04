@@ -36,11 +36,9 @@ chmod 600 /root/.ssh/authorized_keys
 
 **3. Print the values for GitHub**
 
-Replace `SERVER_IP` with the address you use for SSH:
-
 ```sh
 cat /root/devhub-deploy-key
-echo "SERVER_IP $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
 The first command prints the private key. The second prints the server's identity; GitHub uses it to refuse an impostor server.
@@ -54,10 +52,10 @@ Go to the repository → Settings → Secrets and variables → Actions → New 
 | `DEPLOY_HOST` | The server IP |
 | `DEPLOY_USER` | `root` |
 | `DEPLOY_SSH_KEY` | The whole private key, including the `BEGIN` and `END` lines |
-| `DEPLOY_KNOWN_HOSTS` | The line from the second command |
+| `DEPLOY_KNOWN_HOSTS` | The `ssh-ed25519 AAAA...` line from the second command |
 | `DEPLOY_PORT` | Only if SSH does not use port 22 |
 
-If SSH uses another port, write the known-hosts line as `[SERVER_IP]:PORT ssh-ed25519 AAAA...`.
+The workflow pins that host key to `DEPLOY_HOST` (and `DEPLOY_PORT`) itself, so the line needs no host name.
 
 **5. Remove the private key from the server**
 

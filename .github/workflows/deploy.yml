@@ -46,7 +46,15 @@ jobs:
           fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Pin the server's host key under exactly the name ssh will use. Only the key type and key are taken
+          # from the secret, so "ssh-ed25519 AAAA..." alone, or a line naming the host differently, both work.
+          port="${DEPLOY_PORT:-22}"
+          if [ "$port" = "22" ]; then known_name="$DEPLOY_HOST"; else known_name="[$DEPLOY_HOST]:$port"; fi
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | awk -v name="$known_name" '$0 ~ /^[[:space:]]*$/ || $0 ~ /^#/ { next } { for (i = 1; i < NF; i++) if ($i ~ /^(ssh-|ecdsa-)/) { print name, $i, $(i + 1); break } }' > ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::DEPLOY_KNOWN_HOSTS has no host key. Paste the output of: cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"
+            exit 1
+          fi
           # The server's forced command runs only the deploy script; the SHA is its sole input.
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
             -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
