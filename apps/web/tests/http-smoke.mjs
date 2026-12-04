@@ -29,7 +29,8 @@ for (const route of ["/", "/planner", "/projects", "/team", "/my-work", "/review
 }
 {
   const api = await fetch(`${base}/api/health`); assert.equal(api.headers.get("x-content-type-options"), "nosniff", "API responses carry baseline headers");
-  const login = await fetch(`${base}/login?error=not-granted`); assert.match(await login.text(), /not connected to this workspace/, "Sign-in failures explain themselves");
+  // Signed-in visitors are sent home from /login, so ask as a signed-out visitor.
+  const login = await globalThis.fetch(`${base}/login?error=not-granted`); assert.match(await login.text(), /not connected to this workspace/, "Sign-in failures explain themselves");
 }
 await call("/api/team", { name: "Test lead", role: "Lead", hoursPerWeek: 40 }, "POST", 201);
 await call("/api/team", { name: "Test developer", role: "Full-stack", hoursPerWeek: 32 }, "POST", 201);
