@@ -17,7 +17,7 @@ export async function GET(request: Request, context: Context) {
     const file = new URL(request.url).searchParams.get("file");
     if (file === "plan" || file === "progress") return new Response(JSON.stringify(file === "plan" ? exportRevisionPlan(project) : exportProgress(project, store.members()), null, 2), { headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="dev-hub-${file}.json"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     const proposal = store.pendingRevision(id);
-    return Response.json({ proposal, report: proposal ? prepareRevision(project, proposal.document, store.members(), store.projects()).report : null, history: store.revisionHistory(id) });
+    return Response.json({ proposal, report: proposal ? prepareRevision(project, proposal.document, store.members(), store.projects(), store.availability()).report : null, history: store.revisionHistory(id) });
   } catch (error) { return errorResponse(error); }
 }
 export async function POST(request: Request, context: Context) {

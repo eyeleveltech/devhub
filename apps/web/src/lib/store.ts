@@ -7,6 +7,10 @@ import { resolveFeatureScopes } from "./planning";
 import { hydrateImportedPlan, importFingerprint, importedProjectInput, validatePlanDocument } from "./plan-import";
 import { AppError, applyAction, refreshSchedule, repositoryUrl } from "./workflow";
 import { assertRevisionApplicable, currentPlanDocument, prepareRevision, type RevisionProposal } from "./plan-revisions";
+import { calendarInput, DEFAULT_CALENDAR, fullTimeWeeklyHours, leaveInput, type Availability, type Leave, type WorkCalendar } from "./calendar";
+
+/** Approved work booked on a day someone is now away. Approved plans are not moved automatically. */
+export type LeaveConflict = { projectId: string; projectTitle: string; taskKey: string; taskTitle: string; dates: string[]; hours: number };
 
 type Row = { id: string; document: string; version: number; created_at: string; updated_at: string };
 export class WorkspaceStore {
@@ -23,7 +27,10 @@ export class WorkspaceStore {
       CREATE INDEX IF NOT EXISTS activity_project ON activity(project_id, id);
       CREATE TABLE IF NOT EXISTS plan_revisions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), status TEXT NOT NULL CHECK(status IN ('pending','applied','dismissed')), base_fingerprint TEXT NOT NULL, document TEXT NOT NULL, file_name TEXT NOT NULL, created_at TEXT NOT NULL, applied_at TEXT, previous_document TEXT, previous_plan TEXT, previous_version INTEGER);
       CREATE UNIQUE INDEX IF NOT EXISTS one_pending_revision ON plan_revisions(project_id) WHERE status='pending';
-      CREATE INDEX IF NOT EXISTS revisions_project ON plan_revisions(project_id, created_at);`);
+      CREATE INDEX IF NOT EXISTS revisions_project ON plan_revisions(project_id, created_at);
+      CREATE TABLE IF NOT EXISTS workspace_settings (key TEXT PRIMARY KEY, document TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS member_leave (id TEXT PRIMARY KEY, member_id TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, document TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS leave_member ON member_leave(member_id, start_date);`);
     if (schemaVersion < 3) this.db.exec("PRAGMA user_version=3;");
   }
   close() { this.db.close(); }
@@ -38,13 +45,10 @@ export class WorkspaceStore {
   saveMember(value: Omit<Member, "id">, id?: string): Member {
     return this.transaction(() => {
       if (id && !this.members().some((m) => m.id === id)) throw new AppError("Team member not found", 404);
-      const member: Member = { ...value, id: id ?? randomUUID() };
+      const { officeHours, ...rest } = value;
+      const member: Member = officeHours ? { ...rest, hoursPerWeek: fullTimeWeeklyHours(this.calendar()), officeHours: true, id: id ?? randomUUID() } : { ...rest, id: id ?? randomUUID() };
       this.db.prepare("INSERT INTO team(id, document) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET document=excluded.document").run(member.id, JSON.stringify(member));
-      const members = this.members(); const projects = this.projects();
-      for (const project of projects.filter((p) => p.status === "draft")) {
-        project.plan = refreshSchedule(project, members, projects);
-        this.persist(project, "Draft forecast refreshed after team availability changed");
-      }
+      this.refreshDrafts("Draft forecast refreshed after team availability changed");
       return member;
     });
   }
@@ -70,15 +74,81 @@ export class WorkspaceStore {
       }
       if (blocking.length) throw new AppError(`${member.name} is assigned in ${blocking.slice(0, 3).join(", ")}${blocking.length > 3 ? ` and ${blocking.length - 3} more` : ""}. Reassign that work, or set their hours to 0 to keep their history.`, 409);
       this.db.prepare("DELETE FROM team WHERE id=?").run(id);
-      const members = this.members(); const projects = this.projects();
+      this.db.prepare("DELETE FROM member_leave WHERE member_id=?").run(id);
+      const members = this.members(); const projects = this.projects(); const availability = this.availability();
       for (const project of projects.filter((p) => p.status === "draft")) {
         const tasks = allTasks(project.plan);
         if (!tasks.some((t) => t.ownerId === id || t.allocations.some((a) => a.memberId === id))) continue;
         for (const t of tasks) { if (t.ownerId === id) t.ownerId = null; t.allocations = t.allocations.filter((a) => a.memberId !== id); }
-        project.plan = refreshSchedule(project, members, projects);
+        project.plan = refreshSchedule(project, members, projects, availability);
         this.persist(project, `Draft forecast refreshed after ${member.name} left the team`);
       }
     });
+  }
+  calendar(): WorkCalendar {
+    const row = this.db.prepare("SELECT document FROM workspace_settings WHERE key='calendar'").get() as { document: string } | undefined;
+    if (!row) return structuredClone(DEFAULT_CALENDAR);
+    const parsed = calendarInput.safeParse(JSON.parse(row.document));
+    return parsed.success ? parsed.data : structuredClone(DEFAULT_CALENDAR);
+  }
+  leave(): Leave[] {
+    return (this.db.prepare("SELECT document FROM member_leave ORDER BY start_date, id").all() as { document: string }[]).map((r) => JSON.parse(r.document));
+  }
+  availability(): Availability { return { calendar: this.calendar(), leave: this.leave() }; }
+  /** Recalculates every draft against current people, calendar and leave. Approved plans keep their commitments. */
+  private refreshDrafts(message: string) {
+    const members = this.members(); const projects = this.projects(); const availability = this.availability();
+    for (const project of projects.filter((p) => p.status === "draft")) {
+      project.plan = refreshSchedule(project, members, projects, availability);
+      this.persist(project, message);
+    }
+  }
+  /** Saves the office calendar, updates everyone who follows office hours, and recalculates drafts. */
+  saveCalendar(value: unknown): WorkCalendar {
+    const calendar = calendarInput.parse(value);
+    return this.transaction(() => {
+      this.db.prepare("INSERT INTO workspace_settings(key, document) VALUES ('calendar', ?) ON CONFLICT(key) DO UPDATE SET document=excluded.document").run(JSON.stringify(calendar));
+      const weekly = fullTimeWeeklyHours(calendar);
+      for (const m of this.members().filter((m) => m.officeHours && m.hoursPerWeek !== weekly)) this.db.prepare("UPDATE team SET document=? WHERE id=?").run(JSON.stringify({ ...m, hoursPerWeek: weekly }), m.id);
+      this.refreshDrafts("Draft forecast refreshed after the office calendar changed");
+      return calendar;
+    });
+  }
+  addLeave(value: unknown): { leave: Leave; conflicts: LeaveConflict[] } {
+    const input = leaveInput.parse(value);
+    return this.transaction(() => {
+      const member = this.members().find((m) => m.id === input.memberId);
+      if (!member) throw new AppError("Choose an existing team member", 404);
+      const overlap = this.db.prepare("SELECT 1 FROM member_leave WHERE member_id=? AND start_date<=? AND end_date>=?").get(input.memberId, input.endDate, input.startDate);
+      if (overlap) throw new AppError(`${member.name} already has leave on some of those dates. Remove that entry first, or choose other dates.`, 409);
+      if (Number((this.db.prepare("SELECT COUNT(*) AS n FROM member_leave").get() as { n: number }).n) >= 5000) throw new AppError("Remove old leave entries before adding more", 409);
+      const leave: Leave = { ...input, id: randomUUID(), createdAt: new Date().toISOString() };
+      this.db.prepare("INSERT INTO member_leave(id, member_id, start_date, end_date, document) VALUES (?, ?, ?, ?, ?)").run(leave.id, leave.memberId, leave.startDate, leave.endDate, JSON.stringify(leave));
+      this.refreshDrafts(`Draft forecast refreshed after ${member.name}'s leave was added`);
+      return { leave, conflicts: this.leaveConflicts(leave) };
+    });
+  }
+  removeLeave(id: string): Leave {
+    return this.transaction(() => {
+      const row = this.db.prepare("SELECT document FROM member_leave WHERE id=?").get(id) as { document: string } | undefined;
+      if (!row) throw new AppError("That leave entry no longer exists", 404);
+      const leave = JSON.parse(row.document) as Leave;
+      this.db.prepare("DELETE FROM member_leave WHERE id=?").run(id);
+      const name = this.members().find((m) => m.id === leave.memberId)?.name ?? "A team member";
+      this.refreshDrafts(`Draft forecast refreshed after ${name}'s leave was removed`);
+      return leave;
+    });
+  }
+  /** Unfinished approved work that is booked for this person on their leave days. */
+  leaveConflicts(leave: Pick<Leave, "memberId" | "startDate" | "endDate">): LeaveConflict[] {
+    const conflicts: LeaveConflict[] = [];
+    for (const project of this.projects().filter((p) => p.status === "active" && p.trackingMode !== "flexible")) {
+      for (const task of allTasks(project.plan).filter((t) => t.status !== "done")) {
+        const booked = task.allocations.filter((a) => a.memberId === leave.memberId && a.date >= leave.startDate && a.date <= leave.endDate);
+        if (booked.length) conflicts.push({ projectId: project.id, projectTitle: project.title, taskKey: task.key, taskTitle: task.title, dates: booked.map((a) => a.date), hours: booked.reduce((sum, a) => sum + a.hours, 0) });
+      }
+    }
+    return conflicts;
   }
   private decode(row: Row): Project {
     return { ...JSON.parse(row.document), id: row.id, version: row.version, createdAt: row.created_at, updatedAt: row.updated_at };
@@ -118,7 +188,7 @@ export class WorkspaceStore {
         version: 1, createdAt: time, updatedAt: time,
         ...(importedPlan ? { importedPlan } : {}),
       };
-      project.plan = refreshSchedule(project, this.members(), this.projects());
+      project.plan = refreshSchedule(project, this.members(), this.projects(), this.availability());
       this.db.prepare("INSERT INTO projects(id, document, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").run(project.id, JSON.stringify(project), 1, time, time);
       this.record(project.id, `${plan.generatedBy === "import" ? "External plan imported" : plan.generatedBy === "openai" ? "AI project plan drafted" : "Rules-based project plan drafted"}; approval pending`);
       return project;
@@ -140,14 +210,14 @@ export class WorkspaceStore {
   previewRevision(id: string, version: number, value: unknown) {
     const source = this.project(id);
     if (source.version !== version) throw new AppError("This project changed. Refresh and preview the revision again.", 409);
-    return prepareRevision(source, value, this.members(), this.projects()).report;
+    return prepareRevision(source, value, this.members(), this.projects(), this.availability()).report;
   }
   proposeRevision(id: string, version: number, value: unknown, fileName: string): RevisionProposal {
     return this.transaction(() => {
       const source = this.project(id);
       if (source.version !== version) throw new AppError("This project changed. Preview the latest version first.", 409);
       if (source.status !== "active") throw new AppError("Apply a reviewed revision directly to this draft");
-      const prepared = prepareRevision(source, value, this.members(), this.projects()); assertRevisionApplicable(prepared.report);
+      const prepared = prepareRevision(source, value, this.members(), this.projects(), this.availability()); assertRevisionApplicable(prepared.report);
       const existing = this.pendingRevision(id);
       const document = validatePlanDocument(value);
       if (existing) {
@@ -169,7 +239,7 @@ export class WorkspaceStore {
       if (!input.confirmScope) throw new AppError("Confirm the revised scope, assumptions and preserved work before applying");
       const value = source.status === "active" ? pending!.document : input.document;
       if (pending && input.proposalId && pending.baseFingerprint !== importFingerprint(currentPlanDocument(source))) throw new AppError("The authored plan changed since this proposal. Dismiss it and prepare a new revision.", 409);
-      const prepared = prepareRevision(source, value, this.members(), this.projects()); assertRevisionApplicable(prepared.report);
+      const prepared = prepareRevision(source, value, this.members(), this.projects(), this.availability()); assertRevisionApplicable(prepared.report);
       const next = prepared.project;
       if (source.status === "active") {
         if (next.trackingMode !== "flexible" && !next.plan.forecastDate) throw new AppError(next.plan.scheduleWarnings[0] ?? "The revised plan needs feasible capacity before approval");
@@ -197,7 +267,7 @@ export class WorkspaceStore {
   }
   act(id: string, action: ProjectAction, actor?: string): Project {
     return this.transaction(() => {
-      const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id));
+      const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id), this.availability());
       return this.persist(project, actor ? `${message} · by ${actor}` : message);
     });
   }
@@ -211,7 +281,7 @@ export class WorkspaceStore {
     });
   }
   updateCodeEvidence(id:string,expectedVersion:number,taskId:string,result:CodeEvidence){return this.transaction(()=>{const project=this.project(id),task=allTasks(project.plan).find(t=>t.id===taskId);if(project.version!==expectedVersion||!task||task.codeLink?.url!==result.url)throw new AppError("The task changed during refresh. Refresh and retry.",409);task.codeLink=result;return this.persist(project,result.error?"GitHub task evidence refresh failed; previous successful data retained":"GitHub task evidence refreshed; task acceptance unchanged");});}
-  readExport() { return { format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.projects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })) }; }
+  readExport() { return { format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.projects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })), calendar: this.calendar(), leave: this.leave() }; }
   exportData() { return this.transaction(() => this.readExport()); }
 }
 

@@ -18,6 +18,8 @@ export const LIMITS = {
   accounts: { limit: 20, windowMs: 60_000 },
   /** Whole-workspace restore previews parse up to 10 MB each. */
   restore: { limit: 10, windowMs: 60_000 },
+  /** Calendar and leave changes recalculate every draft plan. */
+  availability: { limit: 30, windowMs: 60_000 },
 } satisfies Record<string, Limit>;
 
 export function takeToken(key: string, { limit, windowMs }: Limit, now = Date.now()): { allowed: boolean; retryAfter: number } {

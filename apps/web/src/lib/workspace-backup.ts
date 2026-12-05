@@ -8,6 +8,7 @@ import { validateGraph } from "./planning";
 import { validatePlanDocument } from "./plan-import";
 import { AppError, repositoryUrl } from "./workflow";
 import type { WorkspaceStore } from "./store";
+import { calendarInput, leaveInput } from "./calendar";
 
 const uuid = z.string().uuid();
 const date = z.union([isoDate, z.literal("")]);
@@ -21,7 +22,8 @@ const plan = z.strictObject({summary:z.string().max(1600),assumptions:z.array(z.
 export const repositoryBackupSchema = z.strictObject({url:z.string().max(240),syncedAt:nullableStamp,error:z.string().max(1000).nullable(),defaultBranch:z.string().max(300).nullable(),prs:z.array(z.strictObject({number:z.number().int().positive(),title:z.string().max(1000),url:evidence,state:z.string().max(30),draft:z.boolean()})).max(100)});
 const project = z.strictObject({id:uuid,title:z.string().min(3).max(100),brief:z.string().min(30).max(8000),kind:z.string().max(40),status:z.enum(["draft","active"]),startDate:date,targetDate:date,holidays:z.array(isoDate).max(120),plan,repository:repositoryBackupSchema.nullable(),repositories:z.array(repositoryBackupSchema).max(10).optional(),version:z.number().int().positive(),createdAt:stamp,updatedAt:stamp,platforms:z.array(platformSchema).max(5).optional(),workType:z.enum(["new","improvement"]).optional(),featureScopes:z.array(z.strictObject({name:z.string().max(160),platforms:z.array(platformSchema).max(5)})).max(200).optional(),launchStrategy:z.enum(["together","staggered"]).optional(),launchOrder:z.array(platformSchema).max(5).optional(),mobileCodebase:z.enum(["shared","separate"]).optional(),trackingMode:z.enum(["scheduled","flexible"]).optional(),primaryOwnerId:uuid.nullable().optional(),helperIds:z.array(uuid).max(200).optional(),importedPlan:z.strictObject({document:z.unknown(),fingerprint:z.string().regex(/^[a-f0-9]{64}$/),fileName:z.string().max(180),importedAt:stamp}).optional()});
 const revision = z.strictObject({id:uuid,project_id:uuid,status:z.enum(["pending","applied","dismissed"]),base_fingerprint:z.string().regex(/^[a-f0-9]{64}$/),document:z.string().max(500000),file_name:z.string().max(180),created_at:stamp,applied_at:nullableStamp,previous_document:z.string().max(500000).nullable(),previous_plan:z.string().max(2000000).nullable(),previous_version:z.number().int().positive().nullable()});
-const schema=z.strictObject({format:z.literal("dev-hub-workspace-v1"),exportedAt:stamp,members:z.array(teamInput.extend({id:uuid})).max(200),projects:z.array(project).max(200),activity:z.array(z.strictObject({id:z.number().int().positive(),project_id:uuid,message:z.string().max(3000),created_at:stamp})).max(100000),revisions:z.array(revision).max(10000).default([])});
+const leaveRecord=z.strictObject({id:uuid,memberId:uuid,startDate:isoDate,endDate:isoDate,halfDay:z.boolean(),note:z.string().max(120),createdAt:stamp});
+const schema=z.strictObject({format:z.literal("dev-hub-workspace-v1"),exportedAt:stamp,members:z.array(teamInput.extend({id:uuid})).max(200),projects:z.array(project).max(200),activity:z.array(z.strictObject({id:z.number().int().positive(),project_id:uuid,message:z.string().max(3000),created_at:stamp})).max(100000),revisions:z.array(revision).max(10000).default([]),calendar:calendarInput.optional(),leave:z.array(leaveRecord).max(5000).optional()});
 export type WorkspaceBackup=z.infer<typeof schema>;
 export const WORKSPACE_RESTORE_LIMIT=10_000_000;
 function unique(values:(string|number)[],label:string){if(new Set(values).size!==values.length)throw new AppError(`Duplicate ${label} in backup`);}
@@ -40,6 +42,8 @@ export function validateWorkspaceBackup(value:unknown):WorkspaceBackup {
   const pending=new Set<string>();
   for(const r of parsed.revisions){if(!projects.has(r.project_id))throw new AppError("Backup revision refers to an unknown project");validatePlanDocument(JSON.parse(r.document));if(r.previous_document)validatePlanDocument(JSON.parse(r.previous_document));if(r.previous_plan)validateGraph(plan.parse(JSON.parse(r.previous_plan)));if(r.status==="pending"){if(pending.has(r.project_id))throw new AppError("Backup contains duplicate pending proposals");pending.add(r.project_id);}}
   if(parsed.activity.some(a=>!projects.has(a.project_id)))throw new AppError("Backup activity refers to an unknown project");
+  unique((parsed.leave??[]).map(l=>l.id),"leave entry");
+  for(const l of parsed.leave??[]){leaveInput.parse({memberId:l.memberId,startDate:l.startDate,endDate:l.endDate,halfDay:l.halfDay,note:l.note});if(!members.has(l.memberId))throw new AppError("Backup leave refers to an unknown member");}
   return parsed;
 }
 export function workspaceFingerprint(value:ReturnType<WorkspaceStore["exportData"]>){const {exportedAt,...business}=value;return createHash("sha256").update(JSON.stringify(business)).digest("hex");}
@@ -61,6 +65,10 @@ export function restoreBusinessRecords(store:WorkspaceStore,value:unknown,finger
     for(const m of data.members)store.db.prepare("INSERT INTO team(id,document) VALUES (?,?)").run(m.id,JSON.stringify(m));
     for(const p of data.projects)store.db.prepare("INSERT INTO projects(id,document,version,created_at,updated_at) VALUES (?,?,?,?,?)").run(p.id,JSON.stringify(p),p.version,p.createdAt,p.updatedAt);
     for(const a of data.activity)store.db.prepare("INSERT INTO activity(id,project_id,message,created_at) VALUES (?,?,?,?)").run(a.id,a.project_id,a.message,a.created_at);
+    // Older backups have no calendar or leave: keep the current calendar and the leave of members who remain.
+    if(data.calendar)store.db.prepare("INSERT INTO workspace_settings(key,document) VALUES ('calendar',?) ON CONFLICT(key) DO UPDATE SET document=excluded.document").run(JSON.stringify(data.calendar));
+    if(data.leave){store.db.exec("DELETE FROM member_leave");for(const l of data.leave)store.db.prepare("INSERT INTO member_leave(id,member_id,start_date,end_date,document) VALUES (?,?,?,?,?)").run(l.id,l.memberId,l.startDate,l.endDate,JSON.stringify(l));}
+    else{const ids=new Set(data.members.map(m=>m.id));for(const l of store.leave())if(!ids.has(l.memberId))store.db.prepare("DELETE FROM member_leave WHERE id=?").run(l.id);}
     for(const r of data.revisions)store.db.prepare("INSERT INTO plan_revisions(id,project_id,status,base_fingerprint,document,file_name,created_at,applied_at,previous_document,previous_plan,previous_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(r.id,r.project_id,r.status,r.base_fingerprint,r.document,r.file_name,r.created_at,r.applied_at,r.previous_document,r.previous_plan,r.previous_version);
     // Avoid stale pre-restore clients writing to a restored version with the same number.
     for(const p of data.projects){const previous=current.projects.find(old=>old.id===p.id);const version=Math.max(p.version,previous?.version??0)+1;const updatedAt=new Date().toISOString();store.db.prepare("UPDATE projects SET version=?,updated_at=? WHERE id=?").run(version,updatedAt,p.id);}

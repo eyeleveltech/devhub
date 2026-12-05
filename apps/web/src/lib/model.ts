@@ -33,7 +33,9 @@ export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => {
 export const teamInput = z.object({
   name: z.string().trim().min(1).max(80),
   role: z.enum(roles),
-  hoursPerWeek: z.number().min(0).max(40),
+  hoursPerWeek: z.number().min(0).max(80),
+  /** Follows the office calendar: weekly hours are recalculated whenever the calendar changes. */
+  officeHours: z.boolean().optional(),
 });
 export type Member = z.infer<typeof teamInput> & { id: string };
 

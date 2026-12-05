@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { allDeliverables, allTasks, milestoneDependencies, projectRepositories, taskStateNames, type CodeEvidence, type Member, type Milestone, type Project, type ProjectAction, today } from "./model";
 import { validateGraph } from "./planning";
 import { schedulePlan } from "./scheduler";
+import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
 
 export class AppError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -13,10 +14,10 @@ export function repositoryUrl(value: string): string {
   if (url.protocol !== "https:" || url.hostname !== "github.com" || url.username || url.password || !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/.test(url.pathname) || url.search || url.hash) throw new AppError("Use the https://github.com/owner/repository URL without extra paths or parameters");
   return `https://github.com${url.pathname.replace(/\/$/, "").replace(/\.git$/, "")}`;
 }
-export function refreshSchedule(project: Project, members: Member[], others: Project[]) {
+export function refreshSchedule(project: Project, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY) {
   if (project.trackingMode === "flexible") return flexiblePlan(project);
   const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
-  return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations);
+  return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations, [], availability);
 }
 export function codeLinkFor(project:Project,value:string):CodeEvidence {
   let url:URL;try{url=new URL(value);}catch{throw new AppError("Use a GitHub issue or pull request URL");}
@@ -42,7 +43,7 @@ function validatePeople(owner: string | null | undefined, helpers: string[], mem
   if (new Set(helpers).size !== helpers.length || helpers.includes(owner)) throw new AppError("Choose each helper once, separately from the owner");
   if (helpers.some((id) => !members.some((m) => m.id === id))) throw new AppError("Choose existing team members as helpers");
 }
-export function applyAction(source: Project, action: ProjectAction, members: Member[], others: Project[]): { project: Project; message: string } {
+export function applyAction(source: Project, action: ProjectAction, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY): { project: Project; message: string } {
   if (source.version !== action.version) throw new AppError("This project changed while you were editing. Refresh and review the latest version.", 409);
   const project = structuredClone(source); const plan = project.plan;
   function invalidateSignOff(container: Milestone) {
@@ -72,20 +73,20 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     if (action.trackingMode === "flexible") validatePeople(action.primaryOwnerId, action.helperIds, members);
     Object.assign(project, { trackingMode: action.trackingMode, primaryOwnerId: action.primaryOwnerId, helperIds: action.helperIds });
     for (const t of allTasks(project.plan)) if (!t.ownerLocked) t.ownerId = null;
-    project.plan = refreshSchedule(project, members, others);
+    project.plan = refreshSchedule(project, members, others, availability);
     message = action.trackingMode === "flexible" ? "Flexible tracking selected; no calendar commitment or capacity reservation" : "Capacity scheduling selected";
   } else if (action.action === "assignTask" && task) {
     if (project.status !== "draft" && project.trackingMode !== "flexible") throw new AppError("Approved scheduled assignments require a reviewed plan revision");
     validatePeople(action.ownerId, action.helperIds, members);
     Object.assign(task, { ownerId: action.ownerId, ownerLocked: true, helperIds: action.helperIds });
-    if (project.status === "draft") project.plan = refreshSchedule(project, members, others);
+    if (project.status === "draft") project.plan = refreshSchedule(project, members, others, availability);
     message = `${task.key}: owner and helpers updated`;
   } else if (action.action === "editTask" && task) {
     draftOnly();
     if (action.highHours < action.lowHours) throw new AppError("The high estimate must be at least the low estimate");
     if (action.ownerId && !members.some((m) => m.id === action.ownerId)) throw new AppError("Choose an existing team member");
     Object.assign(task, { title: action.title, lowHours: action.lowHours, highHours: action.highHours, ownerId: action.ownerId, ownerLocked: Boolean(action.ownerId) });
-    project.plan = refreshSchedule(project, members, others); message = `${task.key} scope and estimate updated`;
+    project.plan = refreshSchedule(project, members, others, availability); message = `${task.key} scope and estimate updated`;
   } else if (action.action === "resolveAssumption") {
     draftOnly();
     if (!plan.assumptions[action.index]) throw new AppError("That assumption no longer exists", 404);
@@ -105,13 +106,13 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     if (action.startDate && action.targetDate && action.targetDate < action.startDate) throw new AppError("Target date must be on or after the start date");
     project.startDate = action.startDate; project.targetDate = action.targetDate;
     // Automatic suggestions are recalculated; explicit task-owner edits remain respected.
-    project.plan = refreshSchedule(project, members, others); message = "Draft timeline recalculated";
+    project.plan = refreshSchedule(project, members, others, availability); message = "Draft timeline recalculated";
   } else if (action.action === "approve") {
     draftOnly();
     if (plan.assumptions.some((a) => a.blocking && !a.resolved)) throw new AppError("Review and confirm the blocking assumptions before approving");
     const overdue = others.filter((p) => p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()));
     if (overdue && project.trackingMode !== "flexible") throw new AppError("Another active project has overdue unfinished work. Review that work before reserving new capacity.");
-    project.plan = refreshSchedule(project, members, others);
+    project.plan = refreshSchedule(project, members, others, availability);
     if (project.trackingMode === "flexible") {
       validatePeople(project.primaryOwnerId, project.helperIds ?? [], members);
       for (const t of allTasks(project.plan)) validatePeople(t.ownerId, (t.helperIds ?? project.helperIds ?? []).filter((id) => id !== t.ownerId), members);

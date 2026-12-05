@@ -33,7 +33,7 @@ for (const route of ["/", "/planner", "/projects", "/team", "/my-work", "/review
   const login = await globalThis.fetch(`${base}/login?error=not-granted`); assert.match(await login.text(), /not connected to this workspace/, "Sign-in failures explain themselves");
 }
 await call("/api/team", { name: "Test lead", role: "Lead", hoursPerWeek: 40 }, "POST", 201);
-await call("/api/team", { name: "Test developer", role: "Full-stack", hoursPerWeek: 32 }, "POST", 201);
+const { member: developer } = await call("/api/team", { name: "Test developer", role: "Full-stack", hoursPerWeek: 32 }, "POST", 201);
 let { project } = await call("/api/projects", { title: "Smoke-test website", brief: "Build a service website with a tested contact form and clear responsive pages for visitors.", kind: "website", features: ["Service pages", "Contact form"], startDate: "2030-01-07", targetDate: "", holidays: [], repositoryUrl: "", provider: "local" }, "POST", 201);
 assert.equal(project.status, "draft"); assert.equal(project.plan.milestones.length, 5); assert.ok(project.plan.forecastDate);
 const route = `/api/projects/${project.id}`;
@@ -50,6 +50,17 @@ for (const task of first.tasks) {
 assert.ok(project.plan.milestones[0].signedOffAt);
 const detail = await fetch(base + `/projects/${project.id}`).then((r) => r.text()); assert.match(detail, /Smoke-test website/); assertRendered(detail, "project workspace with activity");
 await call(route, { action: "signOff", version: 1, milestoneId: project.plan.milestones[0].id }, "PATCH", 409);
+{
+  // Office calendar and leave: saved through the API, shown on the Team page, and refused when invalid or cross-origin.
+  const office = { officeStart: "10:00", officeEnd: "18:30", breakMinutes: 90, focusPercent: 80, workingDays: [1, 2, 3, 4, 5, 6], saturdaysOff: [2, 4], holidays: [{ date: "2030-01-14", name: "Smoke holiday" }] };
+  assert.deepEqual((await call("/api/calendar", office, "PUT")).calendar, office);
+  await call("/api/calendar", { ...office, officeEnd: "09:00" }, "PUT", 400);
+  const { leave } = await call("/api/leave", { memberId: developer.id, startDate: "2030-02-04", endDate: "2030-02-05", note: "Smoke leave" }, "POST", 201);
+  await call("/api/leave", { memberId: developer.id, startDate: "2030-02-05", endDate: "2030-02-05" }, "POST", 409);
+  const team = await fetch(`${base}/team`).then((r) => r.text()); assertRendered(team, "team with leave"); assert.match(team, /Smoke leave/); assert.match(team, /2nd and 4th Saturday off/);
+  const crossSite = await fetch(`${base}/api/leave`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: leave.id }) }); assert.equal(crossSite.status, 403);
+  await call("/api/leave", { id: leave.id }, "DELETE");
+}
 const csrf = await fetch(`${base}/api/team`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Forbidden", role: "Lead", hoursPerWeek: 1 }) }); assert.equal(csrf.status, 403);
 const platformPayload = { title: "Staged customer product", brief: "Deliver customer sign-in across a public website and mobile clients using one shared account API.", platforms: ["website", "android", "ios", "backend-api"], workType: "new", featureScopes: [{ name: "Customer sign-in", platforms: ["website", "android", "ios", "backend-api"] }, { name: "Service pages", platforms: ["website"] }], launchStrategy: "staggered", launchOrder: ["website", "android", "ios"], mobileCodebase: "shared", startDate: "2030-01-07", targetDate: "", holidays: [], repositoryUrl: "", provider: "local" };
 const { project: multi } = await call("/api/projects", platformPayload, "POST", 201);

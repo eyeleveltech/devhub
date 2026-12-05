@@ -2,6 +2,7 @@ import { allTasks, deliveryConfiguration, today, type Member, type Project } fro
 import { hydrateImportedPlan, importedProjectInput, importFingerprint, IMPORT_REVIEW_TEXT, validatePlanDocument } from "./plan-import";
 import type { PlanDocument } from "./plan-document";
 import { schedulePlan } from "./scheduler";
+import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
 import { AppError, repositoryUrl, flexiblePlan } from "./workflow";
 
 export type RevisionProposal = { id: string; projectId: string; document: PlanDocument; fileName: string; baseFingerprint: string; createdAt: string };
@@ -94,7 +95,7 @@ function analyse(source: Project, incoming: unknown) {
   return { project, before, document, baseFingerprint, conflicts, changes };
 }
 
-export function prepareRevision(source: Project, incoming: unknown, members: Member[], others: Project[]): { project: Project; report: RevisionReport } {
+export function prepareRevision(source: Project, incoming: unknown, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY): { project: Project; report: RevisionReport } {
   const analysis = analyse(source, incoming);
   const { project: old, before, document, changes, conflicts, baseFingerprint } = analysis;
   const oldTasks = new Map(allTasks(old.plan).map((t) => [t.externalId!, t]));
@@ -155,7 +156,7 @@ export function prepareRevision(source: Project, incoming: unknown, members: Mem
   const fixed = next.status === "active" ? allNewTasks.filter((t) => oldTasks.has(t.externalId!) && !reschedule.has(t.id)).map((t) => t.id) : [];
   const reservations = others.filter((p) => p.id !== next.id && p.status === "active" && p.trackingMode !== "flexible").flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
   const start = next.status === "active" && next.startDate ? [next.startDate, today()].sort().at(-1)! : next.startDate;
-  next.plan = next.trackingMode === "flexible" ? flexiblePlan(next) : schedulePlan(next.plan, members, start, next.holidays, reservations, fixed);
+  next.plan = next.trackingMode === "flexible" ? flexiblePlan(next) : schedulePlan(next.plan, members, start, next.holidays, reservations, fixed, availability);
   next.importedPlan = { ...old.importedPlan!, document: { ...document }, fingerprint: importFingerprint(document), importedAt: new Date().toISOString() };
   delete next.importedPlan.document.revisionOf;
   next.importedPlan.fingerprint = importFingerprint(next.importedPlan.document);

@@ -1,13 +1,10 @@
 import { allTasks, type Allocation, type Member, type Plan, type Task } from "./model";
 import { validateGraph } from "./planning";
+import { capacityModel, LEGACY_AVAILABILITY, type Availability } from "./calendar";
 
 const round = (value: number) => Math.round(value * 100) / 100;
 export function nextDay(date: string) {
   const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10);
-}
-function isWorkingDay(date: string, holidays: Set<string>) {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return day !== 0 && day !== 6 && !holidays.has(date);
 }
 function suitability(member: Member, task: Task): number {
   if (task.skill === "any") return 0;
@@ -18,8 +15,11 @@ function suitability(member: Member, task: Task): number {
   return 100;
 }
 
-/** Conservative day-level scheduling: dependency completion precedes its successor's first workday. */
-export function schedulePlan(source: Plan, members: Member[], startDate: string, holidays: string[] = [], reservations: Allocation[] = [], fixedTaskIds: string[] = []): Plan {
+/**
+ * Conservative day-level scheduling: dependency completion precedes its successor's first workday.
+ * Each person's weekly hours are spread over the office calendar's working days, minus holidays and leave.
+ */
+export function schedulePlan(source: Plan, members: Member[], startDate: string, holidays: string[] = [], reservations: Allocation[] = [], fixedTaskIds: string[] = [], availability: Availability = LEGACY_AVAILABILITY): Plan {
   const plan = structuredClone(source);
   validateGraph(plan);
   const tasks = allTasks(plan);
@@ -31,7 +31,7 @@ export function schedulePlan(source: Plan, members: Member[], startDate: string,
     plan.scheduleWarnings = [!startDate ? "Add a start date to calculate the timeline." : "Add team availability to calculate calendar dates."];
     return plan;
   }
-  const holidaySet = new Set(holidays);
+  const capacity = capacityModel(availability, holidays);
   const ledger = new Map<string, number>();
   reservations.forEach((a) => {
     const key = `${a.memberId}:${a.date}`; ledger.set(key, round((ledger.get(key) ?? 0) + a.hours));
@@ -62,9 +62,9 @@ export function schedulePlan(source: Plan, members: Member[], startDate: string,
       let date = firstDate; let iterations = 0;
       const allocations: Allocation[] = [];
       while (remaining > 0.001 && iterations++ < 1825) {
-        if (isWorkingDay(date, holidaySet)) {
-          const capacity = Math.max(0, round(member.hoursPerWeek / 5 - (ledger.get(`${member.id}:${date}`) ?? 0)));
-          const hours = Math.min(capacity, remaining);
+        if (capacity.workingDay(date)) {
+          const free = Math.max(0, round(capacity.hours(member, date) - (ledger.get(`${member.id}:${date}`) ?? 0)));
+          const hours = Math.min(free, remaining);
           if (hours > 0.001) { allocations.push({ date, hours: round(hours), memberId: member.id }); remaining = round(remaining - hours); }
         }
         date = nextDay(date);
