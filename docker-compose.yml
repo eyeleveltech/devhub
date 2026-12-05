@@ -3,10 +3,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: devhub
+    # A second checkout (staging) sets its own name and port in its .env; production keeps these defaults.
+    container_name: ${DEV_HUB_CONTAINER_NAME:-devhub}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3105:3100"
+      - "127.0.0.1:${DEV_HUB_PORT:-3105}:3100"
     env_file:
       # Keep existing hosted settings available during the source-layout change.
       - path: ./dev-hub/.env.local

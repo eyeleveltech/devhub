@@ -1,22 +1,35 @@
 #!/bin/sh
-# Deploys one tested commit of Dev Hub on the production server.
+# Deploys one tested commit of Dev Hub to the staging or production checkout on this server.
 #
 # Install a reviewed copy OUTSIDE the repository (so a pushed commit cannot change what runs here):
 #   install -m 755 /var/www/devhub/deploy/devhub-deploy.sh /usr/local/bin/devhub-deploy
-# GitHub Actions reaches it through a forced SSH command and sends only the commit SHA:
+# GitHub Actions reaches it through a forced SSH command and sends "<staging|production> <commit SHA>":
 #   command="/usr/local/bin/devhub-deploy",restrict ssh-ed25519 AAAA... devhub-github-deploy
-# See docs/guides/AUTOMATIC-DEPLOYMENT.md.
-set -eu
+# A bare SHA means production. See docs/guides/AUTOMATIC-DEPLOYMENT.md.
+set -euf  # -f: the input is split into words below and must never be glob-expanded
 
-APP_DIR=${DEVHUB_DIR:-/var/www/devhub}
 KEEP_BACKUPS=10
+usage() { echo "devhub-deploy: expected '<staging|production> <40-character commit SHA>'" >&2; exit 2; }
 
-# The only input is the commit to deploy, and it must be a full SHA on main.
-SHA=${SSH_ORIGINAL_COMMAND:-${1:-}}
-case "$SHA" in
-  "" | *[!0-9a-f]*) echo "devhub-deploy: expected a 40-character commit SHA" >&2; exit 2 ;;
+# The only input: which checkout, and the commit to deploy, which must be a full SHA on main.
+# shellcheck disable=SC2086 # deliberate word splitting of the forced-command input
+set -- ${SSH_ORIGINAL_COMMAND:-$*}
+case $# in
+  1) TARGET=production; SHA=$1 ;;
+  2) TARGET=$1; SHA=$2 ;;
+  *) usage ;;
 esac
-[ "${#SHA}" -eq 40 ] || { echo "devhub-deploy: expected a 40-character commit SHA" >&2; exit 2; }
+case "$TARGET" in
+  production) APP_DIR=${DEVHUB_DIR:-/var/www/devhub} ;;
+  staging) APP_DIR=${DEVHUB_STAGING_DIR:-/var/www/devhub-staging} ;;
+  *) usage ;;
+esac
+case "$SHA" in
+  "" | *[!0-9a-f]*) usage ;;
+esac
+[ "${#SHA}" -eq 40 ] || usage
+[ -d "$APP_DIR/.git" ] || { echo "devhub-deploy: $TARGET is not set up ($APP_DIR has no checkout)" >&2; exit 4; }
+echo "devhub-deploy: deploying to $TARGET"
 
 # One deploy at a time; a second one waits for the first.
 exec 9>/var/lock/devhub-deploy.lock
@@ -61,4 +74,4 @@ docker compose up -d --build --wait --wait-timeout 300 devhub
 
 # Old image layers from earlier builds would otherwise fill the disk over time.
 docker image prune -f >/dev/null
-echo "devhub-deploy: deployed $(git rev-parse --short HEAD)"
+echo "devhub-deploy: deployed $(git rev-parse --short HEAD) to $TARGET"

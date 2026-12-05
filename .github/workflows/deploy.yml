@@ -1,79 +1,85 @@
 name: Deploy
 
-# Runs after CI finishes on main. Only a fully green run is deployed, and only the exact commit CI tested.
+# Runs after CI finishes on main. Only a fully green run is deployed, and only the exact commit CI tested:
+# first to staging, then, after a reviewer approves the production environment, to production.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  # Manual retry from the Actions tab: deploys the current main, which CI has already checked.
+  # Manual run from the Actions tab: sends the current main, which CI has already checked, through the same path.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Never cancel a deploy halfway; later ones wait their turn.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    name: Deploy to the production server
+  staging:
+    name: Deploy to staging
+    # Staging is optional until the repository variable STAGING_ENABLED is "true".
     if: >-
+      vars.STAGING_ENABLED == 'true' && (
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository)
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Never cancel a deploy halfway; later ones wait their turn.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
     environment:
-      name: production
-      url: https://devhub.theeyelevelstudio.com
+      name: staging
+      url: ${{ vars.STAGING_URL }}
     steps:
-      - name: Deploy the tested commit
+      - name: Check out the deploy helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: deploy
+          persist-credentials: false
+      - name: Deploy the tested commit to staging
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        run: |
-          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
-            echo "::notice::Automatic deploy is not configured yet. See docs/guides/AUTOMATIC-DEPLOYMENT.md."
-            exit 0
-          fi
-          install -m 700 -d ~/.ssh
-          # Accept the key as text or as one base64 line (base64 -w0), which survives copy and paste intact.
-          # Keys copied from a Windows terminal carry CR line endings, which OpenSSH cannot read.
-          key=$(printf '%s' "$DEPLOY_SSH_KEY" | tr -d '\r')
-          case "$key" in
-            *"PRIVATE KEY"*) printf '%s\n' "$key" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' ;;
-            *) printf '%s' "$key" | tr -d ' \n\t' | base64 -d 2>/dev/null || true ;;
-          esac > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          if ! problem=$(ssh-keygen -y -P "" -f ~/.ssh/deploy_key 2>&1 >/dev/null); then
-            # Describe the secret's shape without printing any of it.
-            f=~/.ssh/deploy_key
-            echo "Key file: $(wc -l < "$f") lines, $(wc -c < "$f") bytes"
-            echo "First line is the BEGIN marker: $(head -n1 "$f" | grep -qx -- '-----BEGIN OPENSSH PRIVATE KEY-----' && echo yes || echo no)"
-            echo "Last line is the END marker: $(tail -n1 "$f" | grep -qx -- '-----END OPENSSH PRIVATE KEY-----' && echo yes || echo no)"
-            echo "Secret looked like: $(case "$key" in *"PRIVATE KEY"*) echo 'key text' ;; *) echo 'base64 (no PRIVATE KEY marker)' ;; esac)"
-            echo "ssh-keygen says: $(printf '%s' "$problem" | sed "s#$HOME#~#g")"
-            echo "::error::DEPLOY_SSH_KEY is not a readable private key. See the lines above."
-            exit 1
-          fi
-          # Pin the server's host key under exactly the name ssh will use. Only the key type and key are taken
-          # from the secret, so "ssh-ed25519 AAAA..." alone, or a line naming the host differently, both work.
-          port="${DEPLOY_PORT:-22}"
-          if [ "$port" = "22" ]; then known_name="$DEPLOY_HOST"; else known_name="[$DEPLOY_HOST]:$port"; fi
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | awk -v name="$known_name" '$0 ~ /^[[:space:]]*$/ || $0 ~ /^#/ { next } { for (i = 1; i < NF; i++) if ($i ~ /^(ssh-|ecdsa-)/) { print name, $i, $(i + 1); break } }' > ~/.ssh/known_hosts
-          if [ ! -s ~/.ssh/known_hosts ]; then
-            echo "::error::DEPLOY_KNOWN_HOSTS has no host key. Paste the output of: cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"
-            exit 1
-          fi
-          # The server's forced command runs only the deploy script; the SHA is its sole input.
-          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
-            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 \
-            "${DEPLOY_USER:-root}@$DEPLOY_HOST" "$SHA"
+        run: sh deploy/github-ssh-deploy.sh staging "${{ github.event.workflow_run.head_sha || github.sha }}"
+
+  production:
+    name: Deploy to production
+    needs: staging
+    # Runs after staging succeeds, or straight away when staging is not enabled.
+    # The production environment's required reviewers make this job wait for approval.
+    if: >-
+      always() && (needs.staging.result == 'success' || needs.staging.result == 'skipped') && (
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A newer run waiting for approval replaces an older waiting one, so you approve only the latest version.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://devhub.theeyelevelstudio.com
+    steps:
+      - name: Check out the deploy helper
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: deploy
+          persist-credentials: false
+      - name: Deploy the tested commit to production
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: sh deploy/github-ssh-deploy.sh production "${{ github.event.workflow_run.head_sha || github.sha }}"
