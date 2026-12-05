@@ -6,7 +6,7 @@ After a push to `main`, the `CI` workflow checks the code. When every check pass
 2. waits for a reviewer to approve the `production` environment in GitHub, and
 3. deploys the same commit to **production** (`/var/www/devhub`).
 
-Nothing is deployed when a check fails, and production never receives a commit that staging did not deploy first. To approve, open the waiting run under GitHub → Actions → Deploy → **Review deployments** → tick `production` → **Approve and deploy**. A newer waiting run replaces an older one, so you always approve the latest version. To skip a version, reject it or leave it; the next push replaces it.
+Nothing is deployed when a check fails, and production never receives a commit that staging did not deploy first. To approve, open the waiting run under GitHub → Actions → Deploy → **Review deployments** → tick `production` → **Approve and deploy**. A newer version that reaches the approval step cancels an older one still waiting, so you only ever approve the latest version. To skip a version, reject it or leave it; the next push replaces it. A production deploy that has already started is never interrupted.
 
 On the server, `/usr/local/bin/devhub-deploy` then, for the chosen checkout:
 

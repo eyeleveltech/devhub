@@ -48,8 +48,8 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: sh deploy/github-ssh-deploy.sh staging "${{ github.event.workflow_run.head_sha || github.sha }}"
 
-  production:
-    name: Deploy to production
+  approve:
+    name: Approve production
     needs: staging
     # Runs after staging succeeds, or straight away when staging is not enabled.
     # The production environment's required reviewers make this job wait for approval.
@@ -60,14 +60,28 @@ jobs:
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # A newer run waiting for approval replaces an older waiting one, so you approve only the latest version.
+    timeout-minutes: 5
+    # A newer version waiting for approval cancels an older waiting one, so only the latest is ever approved.
+    # Cancelling here is safe: this job deploys nothing.
     concurrency:
-      group: deploy-production
-      cancel-in-progress: false
+      group: approve-production
+      cancel-in-progress: true
     environment:
       name: production
       url: https://devhub.theeyelevelstudio.com
+    steps:
+      - name: Record the approval
+        run: echo "Approved for production; the next job deploys this commit."
+
+  production:
+    name: Deploy to production
+    needs: approve
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A deploy that has started is never cancelled; a later one waits its turn.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     steps:
       - name: Check out the deploy helper
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
