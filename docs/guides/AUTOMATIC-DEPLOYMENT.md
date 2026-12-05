@@ -109,7 +109,29 @@ docker compose up -d --build --wait
 
 Both files are ignored by Git. Staging listens only on `127.0.0.1:3106` and keeps its database in `/var/www/devhub-staging/apps/web/data`, separate from production.
 
-**4. HTTPS.** Point the new address at port 3106 in the server's reverse proxy. With nginx, copy the production site's `server` block, change `server_name` to `staging-devhub.theeyelevelstudio.com` and `proxy_pass` to `http://127.0.0.1:3106`, keep its `proxy_set_header Host $host;` line, then run `certbot --nginx -d staging-devhub.theeyelevelstudio.com` and `nginx -t && systemctl reload nginx`.
+**4. HTTPS.** The server uses Apache. `ProxyPreserveHost On` is required: without it the app sees `127.0.0.1` instead of the staging address and rejects the request as an unknown host.
+
+```sh
+cat > /etc/apache2/sites-available/staging-devhub.conf <<'CONF'
+<VirtualHost *:80>
+    ServerName staging-devhub.theeyelevelstudio.com
+
+    ProxyPreserveHost On
+    ProxyPass        / http://127.0.0.1:3106/
+    ProxyPassReverse / http://127.0.0.1:3106/
+    RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+
+    ErrorLog  ${APACHE_LOG_DIR}/staging-devhub-error.log
+    CustomLog ${APACHE_LOG_DIR}/staging-devhub-access.log combined
+</VirtualHost>
+CONF
+a2enmod proxy proxy_http headers
+a2ensite staging-devhub
+apache2ctl configtest && systemctl reload apache2
+certbot --apache -d staging-devhub.theeyelevelstudio.com
+```
+
+Check it with `curl https://staging-devhub.theeyelevelstudio.com/api/health`.
 
 **5. Staging Lead.** Staging has its own accounts:
 
