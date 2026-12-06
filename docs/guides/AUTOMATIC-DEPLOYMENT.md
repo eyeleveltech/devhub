@@ -147,14 +147,27 @@ docker compose exec -u node devhub node --import tsx scripts/provision-lead.ts -
 
 The same deploy key and secrets serve both checkouts.
 
-## Restoring a pre-deploy backup
+## Daily and manual backups
 
-Stop the app, keep the current files aside, then put the backup in place as the database:
+The running app also backs itself up, with no cron job to set up:
+
+- **Daily:** `backups/daily-<YYYY-MM-DD>.sqlite`, taken about 30 seconds after the app starts and then at the first hourly check after midnight (India time). The newest 14 are kept.
+- **Manual:** `backups/manual-<time>.sqlite`, from **Settings → Automatic backups → Back up now** (Lead only). The newest 10 are kept.
+
+Each copy is a single, self-contained SQLite file that is checked for integrity before it counts. Settings shows the latest copies and warns if the last one failed or is more than 36 hours old. To turn daily backups off on one server, set `DEV_HUB_DAILY_BACKUPS=0` in its `.env.local`.
+
+Agent keys are kept apart, in `agent-keys.sqlite` in the same data directory, and are never part of a backup: restoring a backup cannot bring back a key that was revoked. Leave that file in place when restoring. See [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md).
+
+These copies sit on the same disk as the database. For protection against losing the server, also copy `backups/` to another machine now and then, or download **Settings → Download workspace backup**.
+
+## Restoring a backup
+
+Any of the backup files (`pre-deploy-*`, `daily-*` or `manual-*`) restores the same way. Stop the app, keep the current files aside, then put the backup in place as the database:
 
 ```sh
 cd /var/www/devhub && docker compose stop devhub
 mkdir -p dev-hub/data/replaced && mv dev-hub/data/dev-hub.sqlite* dev-hub/data/replaced/
-cp dev-hub/data/backups/pre-deploy-<time>.sqlite dev-hub/data/dev-hub.sqlite
+cp dev-hub/data/backups/<backup file>.sqlite dev-hub/data/dev-hub.sqlite
 chown 1000:1000 dev-hub/data/dev-hub.sqlite
 docker compose up -d
 ```

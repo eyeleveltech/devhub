@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { WorkspaceStore } from "../src/lib/store";
+import { AccountStore, type Account } from "../src/lib/accounts";
+import { agentInstructions, callTool, describeError, projectContext, toolsFor, type AgentCaller } from "../src/lib/agent-tools";
+import { allTasks, type Project } from "../src/lib/model";
+import { exportRevisionPlan } from "../src/lib/plan-revisions";
+import example from "../src/lib/plan-example.json";
+
+/** An approved flexible project: Ravi owns the first task, Asha the second. */
+function setup() {
+  const store = new WorkspaceStore(":memory:");
+  const leadMember = store.saveMember({ name: "Akmal", role: "Lead", hoursPerWeek: 0 });
+  const ravi = store.saveMember({ name: "Ravi", role: "Full-stack", hoursPerWeek: 0 });
+  const asha = store.saveMember({ name: "Asha", role: "Frontend", hoursPerWeek: 0 });
+  let p = store.importPlan(example, "plan.json");
+  p = store.act(p.id, { action: "setTracking", version: p.version, trackingMode: "flexible", primaryOwnerId: leadMember.id, helperIds: [] });
+  for (let index = 0; index < p.plan.assumptions.length; index++) p = store.act(p.id, { action: "resolveAssumption", version: p.version, index, resolved: true });
+  const [first, second] = allTasks(p.plan);
+  p = store.act(p.id, { action: "assignTask", version: p.version, taskId: first.id, ownerId: ravi.id, helperIds: [] });
+  p = store.act(p.id, { action: "assignTask", version: p.version, taskId: second.id, ownerId: asha.id, helperIds: [] });
+  p = store.act(p.id, { action: "approve", version: p.version, acknowledgeRisk: false });
+  const auth = new AccountStore(store);
+  const lead = auth.provision({ githubId: 1, login: "akmal", memberId: leadMember.id, role: "lead", projectIds: [] });
+  const dev = auth.provision({ githubId: 2, login: "ravi", memberId: ravi.id, role: "developer", projectIds: [p.id] });
+  const logged: string[] = [];
+  const caller = (viewer: Account, name: string, keyLabel = "Codex"): AgentCaller => ({ viewer, name, keyLabel, origin: "https://hub.test", log: (tool, summary) => logged.push(`${tool}: ${summary}`) });
+  return { store, project: p, first, second, leadCaller: caller(lead, "Akmal", "Claude"), devCaller: caller(dev, "Ravi"), logged, ids: { ravi: ravi.id, asha: asha.id } };
+}
+const call = (store: WorkspaceStore, caller: AgentCaller, name: string, args: unknown = {}) => callTool(store, caller, name, args) as Record<string, any>;
+const refused = (fn: () => unknown, pattern: RegExp, status?: number) => assert.throws(fn, (e: unknown) => { const d = describeError(e); assert.match(d.message, pattern); if (status) assert.equal(d.status, status); return true; });
+
+test("a developer's agent sees only its tools and projects, and works its own task to review", () => {
+  const { store, project, first, second, devCaller, logged } = setup();
+  try {
+    const names = toolsFor(devCaller.viewer).map((t) => t.name);
+    assert.ok(names.includes("start_task") && names.includes("get_project"));
+    assert.ok(!names.some((n) => ["add_plan", "propose_plan_change", "assign_task", "set_project_notes", "get_plan_format"].includes(n)), "Lead tools are hidden");
+    refused(() => call(store, devCaller, "add_plan", { document: example }), /for Leads/, 403);
+    refused(() => call(store, devCaller, "set_project_notes", { projectId: project.id, text: "x", version: 0 }), /for Leads/, 403);
+
+    const work = call(store, devCaller, "my_work");
+    assert.deepEqual(work.tasks.map((t: { key: string }) => t.key), [first.key]);
+    assert.equal(call(store, devCaller, "list_projects").length, 1);
+
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key.toLowerCase() });
+    refused(() => call(store, devCaller, "start_task", { projectId: project.id, taskKey: second.key }), /only a Ready task|assigned to you|already/i);
+    refused(() => call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "short" }), /at least a sentence/, 400);
+    const submitted = call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Built the contact form and its validation.", evidenceUrl: "https://github.com/acme/site/pull/4" });
+    assert.equal(submitted.task.status, "in_review");
+    const history = store.activity(project.id);
+    assert.match(history[0].message, /submitted for review.*by Ravi via Codex/i);
+    assert.equal(history[0].via, "Codex");
+    assert.deepEqual(logged, [`start_task: Started ${first.key}`, `submit_task: Submitted ${first.key} for review`]);
+
+    refused(() => call(store, devCaller, "update_task", { projectId: project.id, taskKey: second.key, blocker: "Waiting" }), /assigned to you/, 403);
+    const other = store.importPlan({ ...example, project: { ...example.project, title: "Another client site" } }, "other.json");
+    refused(() => call(store, devCaller, "get_project", { projectId: other.id }), /not found/, 404);
+  } finally { store.close(); }
+});
+
+test("no agent marks work done or sends it back; those stay browser steps", () => {
+  const { store, project, first, leadCaller, devCaller } = setup();
+  try {
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key });
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Ready for a check, see the PR." });
+    refused(() => call(store, leadCaller, "start_task", { projectId: project.id, taskKey: first.key }), /only a Ready task/);
+    refused(() => call(store, leadCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Trying to resubmit" }), /Start it/);
+    const names = toolsFor(leadCaller.viewer).map((t) => t.name);
+    assert.ok(!names.some((n) => /accept|approve|verify|sign_?off|review_task/.test(n)), "no tool accepts, approves, verifies or signs off");
+    // Accepted work cannot be edited by an agent either.
+    let p = store.project(project.id);
+    p = store.act(p.id, { action: "task", version: p.version, taskId: first.id, status: "done", evidenceUrl: "", notes: "Ready for a check, see the PR.", reviewNotes: "Looks good", blocker: "" });
+    refused(() => call(store, leadCaller, "update_task", { projectId: project.id, taskKey: first.key, notes: "Rewrite" }), /accepted/, 403);
+  } finally { store.close(); }
+});
+
+test("the Lead's agent adds plans as drafts, proposes changes to live plans, and keeps notes", () => {
+  const { store, project, leadCaller, logged } = setup();
+  try {
+    assert.match(call(store, leadCaller, "get_plan_format").format, /importable Dev Hub plan/);
+    const doc = structuredClone(example); doc.project.title = "Agent-added plan";
+    const added = call(store, leadCaller, "add_plan", { document: doc, name: "Clinic plan" });
+    assert.equal(added.status, "draft"); assert.match(added.link, /^https:\/\/hub\.test\/projects\//);
+    assert.equal(store.activity(added.projectId)[0].via, "Claude");
+
+    const revision = exportRevisionPlan(store.project(project.id)); revision.project.brief += " Add an operating note for the team.";
+    const proposed = call(store, leadCaller, "propose_plan_change", { projectId: project.id, document: revision });
+    assert.match(proposed.outcome, /Proposed/);
+    assert.ok(store.pendingRevision(project.id), "a live plan gets a proposal, not a change");
+    assert.equal(store.project(project.id).status, "active");
+
+    const draftRevision = exportRevisionPlan(store.project(added.projectId)); draftRevision.project.brief += " Clarified the scope for launch.";
+    assert.match(call(store, leadCaller, "propose_plan_change", { projectId: added.projectId, document: draftRevision }).outcome, /draft was revised/);
+    assert.equal(store.project(added.projectId).status, "draft");
+
+    const context = call(store, leadCaller, "get_project", { projectId: project.id });
+    assert.equal(context.projectNotes.version, 0);
+    call(store, leadCaller, "set_project_notes", { projectId: project.id, text: "Use pnpm. Never push to main.", version: 0 });
+    refused(() => call(store, leadCaller, "set_project_notes", { projectId: project.id, text: "Stale", version: 0 }), /changed since/, 409);
+    call(store, leadCaller, "set_team_rules", { text: "Commit messages in English.", version: 0 });
+    assert.ok(logged.some((l) => l.startsWith("add_plan:")) && logged.some((l) => l.startsWith("set_team_rules:")));
+  } finally { store.close(); }
+});
+
+test("a developer's agent reads the same project context, including notes and the team rules", () => {
+  const { store, project, first, devCaller } = setup();
+  try {
+    store.saveProjectNotes(project.id, "Stack: Next.js 16. Test with pnpm test.", 0, "Akmal");
+    store.saveTeamRules("Never push to main.", 0, "Akmal");
+    const ctx = projectContext(store, devCaller, project.id);
+    assert.equal(ctx.projectNotes.text, "Stack: Next.js 16. Test with pnpm test.");
+    assert.equal(ctx.teamRules, "Never push to main.");
+    const task = ctx.milestones.flatMap((m) => m.deliverables.flatMap((d) => d.tasks)).find((t) => t.key === first.key)!;
+    assert.equal(task.owner, "Ravi");
+    assert.ok(ctx.recentHistory.length > 0 && ctx.recentHistory.length <= 30);
+    assert.match(agentInstructions(devCaller), /Work only on tasks assigned to Ravi/);
+    assert.match(agentInstructions(devCaller), /cannot mark work done/);
+  } finally { store.close(); }
+});
+
+test("assigning follows the browser's rules, and people are found by name", () => {
+  const { store, project, first, leadCaller } = setup();
+  try {
+    // Approved flexible projects allow reassignment; approved scheduled ones refuse with the browser's message.
+    assert.equal(call(store, leadCaller, "assign_task", { projectId: project.id, taskKey: first.key, owner: "asha" }).task.owner, "Asha");
+    refused(() => call(store, leadCaller, "assign_task", { projectId: project.id, taskKey: first.key, owner: "Nobody" }), /No team member/, 404);
+    const scheduled: Project = store.importPlan({ ...example, project: { ...example.project, title: "Scheduled site" } }, "s.json");
+    const t = allTasks(scheduled.plan)[0];
+    const p = store.project(scheduled.id);
+    store.db.prepare("UPDATE projects SET document=json_set(document,'$.status','active') WHERE id=?").run(p.id);
+    refused(() => call(store, leadCaller, "assign_task", { projectId: p.id, taskKey: t.key, owner: "Asha" }), /reviewed plan revision/);
+  } finally { store.close(); }
+});
+
+test("bugs: agents report and work bugs, but verifying, closing and reopening stay with the Lead in the browser", () => {
+  const { store, project, first, leadCaller, devCaller } = setup();
+  try {
+    const reported = call(store, devCaller, "report_bug", { projectId: project.id, title: "Form does not send", severity: "high", environment: "staging", steps: "Open /contact and press Send.", relatedTaskKey: first.key, assignTo: "Ravi" });
+    assert.equal(reported.key, "BUG-1");
+    const bug = store.bugs()[0];
+    assert.equal(bug.reportedBy, "Ravi via Codex"); assert.equal(bug.taskId, first.id);
+    refused(() => call(store, devCaller, "report_bug", { projectId: project.id, title: "Other", severity: "low", environment: "staging", steps: "Steps here", assignTo: "Asha" }), /A Lead assigns/, 403);
+    call(store, devCaller, "edit_bug", { bugKey: "bug-1", changes: { title: "Contact form does not send" } });
+    const edited = store.bugs()[0];
+    assert.equal(edited.title, "Contact form does not send");
+    assert.equal(edited.taskId, first.id, "a partial edit keeps the fields it leaves out");
+    assert.equal(edited.steps, bug.steps);
+    call(store, devCaller, "update_bug", { bugKey: "BUG-1", status: "in_progress" });
+    call(store, devCaller, "update_bug", { bugKey: "BUG-1", status: "fixed", note: "Fixed the submit handler, PR #5" });
+    refused(() => call(store, devCaller, "update_bug", { bugKey: "BUG-1", status: "verified" }), /Invalid option|expected one of/i, 400);
+    refused(() => call(store, leadCaller, "update_bug", { bugKey: "BUG-1", status: "open" }), /in the browser/, 403);
+    call(store, devCaller, "update_bug", { bugKey: "BUG-1", status: "in_progress" });
+    assert.equal(store.bugs()[0].status, "in_progress", "the assignee may say it is not fixed yet");
+    assert.equal(call(store, leadCaller, "assign_bug", { bugKey: "BUG-1", assignTo: "Asha" }).bug.assignee, "Asha");
+    assert.equal(call(store, devCaller, "list_bugs").length, 1);
+    refused(() => call(store, devCaller, "get_bug", { bugKey: "BUG-99" }), /not a bug you can open/, 404);
+  } finally { store.close(); }
+});
+
+test("every tool's input becomes a JSON schema an agent can read", () => {
+  const { store, leadCaller } = setup();
+  try {
+    for (const t of toolsFor(leadCaller.viewer)) {
+      assert.equal(t.inputSchema.type, "object", t.name);
+      assert.ok(t.description.length > 20, t.name);
+    }
+    refused(() => call(store, leadCaller, "no_such_tool"), /no tool called/, 404);
+  } finally { store.close(); }
+});

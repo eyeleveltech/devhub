@@ -20,6 +20,20 @@ export const LIMITS = {
   restore: { limit: 10, windowMs: 60_000 },
   /** Calendar and leave changes recalculate every draft plan. */
   availability: { limit: 30, windowMs: 60_000 },
+  /** Each manual backup copies the whole database. */
+  backup: { limit: 5, windowMs: 10 * 60_000 },
+  /** Bug reports and updates. */
+  bugs: { limit: 60, windowMs: 60_000 },
+  /** Project notes and team rules edits. */
+  notes: { limit: 30, windowMs: 60_000 },
+  /** Calls from one agent key. */
+  agent: { limit: 120, windowMs: 60_000 },
+  /** Plans added or revised by one agent key; each one validates and schedules a whole plan. */
+  agentPlan: { limit: 10, windowMs: 10 * 60_000 },
+  /** Task suggestions made in the browser and the Lead's decisions on them. */
+  suggestions: { limit: 30, windowMs: 10 * 60_000 },
+  /** Creating and revoking agent keys. */
+  agentKeys: { limit: 20, windowMs: 60_000 },
 } satisfies Record<string, Limit>;
 
 export function takeToken(key: string, { limit, windowMs }: Limit, now = Date.now()): { allowed: boolean; retryAfter: number } {

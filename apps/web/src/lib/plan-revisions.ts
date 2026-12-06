@@ -4,6 +4,7 @@ import type { PlanDocument } from "./plan-document";
 import { schedulePlan } from "./scheduler";
 import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
 import { AppError, repositoryUrl, flexiblePlan } from "./workflow";
+import { withPlanDocument } from "./plan-from-project";
 
 export type RevisionProposal = { id: string; projectId: string; document: PlanDocument; fileName: string; baseFingerprint: string; createdAt: string };
 export type RevisionChange = { kind: "project" | "feature" | "milestone" | "deliverable" | "task" | "notes"; id: string; name: string; change: "added" | "changed" | "removed"; before?: unknown; after?: unknown };
@@ -12,9 +13,12 @@ type Entry = { kind: RevisionChange["kind"]; id: string; name: string; definitio
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (items: string[]) => [...items].sort();
 
-/** Earlier imports preserved source order. Recover their identifiers once; never guess by title. */
+/**
+ * Earlier imports preserved source order. Recover their identifiers once; never guess by title.
+ * Projects made by the planner before plans were stored in the portable format get it written now.
+ */
 export function identifiedProject(source: Project): Project {
-  if (!source.importedPlan) throw new AppError("Revision imports are available for projects imported from a Codex plan");
+  if (!source.importedPlan) return withPlanDocument(source);
   const project = structuredClone(source); const original = source.importedPlan.document.plan;
   project.plan.milestones.forEach((m, mi) => {
     m.externalId ??= original.milestones[mi]?.id;
@@ -75,7 +79,7 @@ function analyse(source: Project, incoming: unknown) {
   const project = identifiedProject(source); const before = currentPlanDocument(project); const document = validatePlanDocument(incoming);
   const baseFingerprint = importFingerprint(before);
   const conflicts: string[] = [];
-  if (document.revisionOf && (document.revisionOf.projectId !== project.id || document.revisionOf.planFingerprint !== baseFingerprint)) conflicts.push("This revision targets a different or older authored plan. Export the current plan and ask Codex to revise that version.");
+  if (document.revisionOf && (document.revisionOf.projectId !== project.id || document.revisionOf.planFingerprint !== baseFingerprint)) conflicts.push("This revision targets a different or older authored plan. Export the current plan and ask your AI chat to revise that version.");
   const oldEntries = entries(before); const newEntries = entries(document);
   const key = (e: Entry) => `${e.kind}:${e.id}`;
   const oldMap = new Map(oldEntries.map((e) => [key(e), e])); const newMap = new Map(newEntries.map((e) => [key(e), e]));
@@ -150,6 +154,8 @@ export function prepareRevision(source: Project, incoming: unknown, members: Mem
     changed = false;
     for (const t of allNewTasks) if (t.status === "ready" && !reschedule.has(t.id) && t.dependsOn.some((id) => reschedule.has(id))) { reschedule.add(t.id); changed = true; }
   }
+  // A revision changes the plan, not where it came from: a planner-made project stays labelled as one.
+  fresh.generatedBy = old.plan.generatedBy;
   fresh.assumptions = fresh.assumptions.map((a) => ({ ...a, resolved: old.plan.assumptions.some((oldA) => oldA.text === a.text && oldA.blocking === a.blocking && oldA.resolved) }));
   const config = importedProjectInput(document); const repo = repositoryUrl(config.repositoryUrl);
   Object.assign(next, { title: config.title, brief: config.brief, kind: config.kind, platforms: config.platforms, workType: config.workType, featureScopes: config.featureScopes, launchStrategy: config.launchStrategy, launchOrder: config.launchOrder, mobileCodebase: config.mobileCodebase, startDate: config.startDate, targetDate: config.targetDate, holidays: config.holidays, plan: fresh, repository: repo === old.repository?.url ? old.repository : repo ? { url: repo, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null });

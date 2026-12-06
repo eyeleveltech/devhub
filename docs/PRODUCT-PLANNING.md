@@ -1,6 +1,6 @@
 # Plan products from repositories, documents or an AI conversation
 
-Current workflow (3 December 2026): [create the plan in another Codex chat and import its JSON file](CODEX-PLAN-IMPORT.md). This is implemented and requires no in-app AI. Use the [supported Codex planning format](templates/CODEX-PLAN-FORMAT.md).
+Current workflow (3 December 2026): [create the plan in an AI chat and import its JSON file](PLAN-IMPORT.md). This is implemented and requires no in-app AI. Use the [supported planning format](templates/PLAN-FORMAT.md).
 
 The remainder of this document records the earlier, deferred in-app AI discovery proposal. Its product-brief format is not the supported plan importer.
 
@@ -70,3 +70,8 @@ You can plan in Dev Hub's proposed agent or use an external AI assistant and bri
 Semantic AI analysis and conversation will use the configured model. Without an AI key, manual editing and valid structured JSON import/export will remain available. The planning agent does not write repository code or deploy the product.
 
 The [implementation design](superpowers/specs/2026-12-02-product-discovery-design.md) defines source handling, saved conversations, compatibility, task generation and verification requirements.
+
+## Finishing or abandoning a project
+
+- **Archive** (Lead, project page › Project panel) hides a project from project lists, My Work, Workload, Reviews and agents, and frees its booked hours. Nothing in it can change until a Lead restores it from the **Archived** section of the Projects page. Exports and backups keep archived projects.
+- **Delete draft** removes a draft that was never approved, with its history, notes and task suggestions. Approved projects and drafts with recorded bugs cannot be deleted; archive them instead. Earlier backups still hold a copy.

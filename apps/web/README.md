@@ -8,4 +8,4 @@ pnpm build
 pnpm start
 ```
 
-See the [development guide](../../docs/guides/LOCAL-DEVELOPMENT.md), [repository structure](../../docs/architecture/REPOSITORY-STRUCTURE.md) and [planning import guide](../../docs/CODEX-PLAN-IMPORT.md).
+See the [development guide](../../docs/guides/LOCAL-DEVELOPMENT.md), [repository structure](../../docs/architecture/REPOSITORY-STRUCTURE.md) and [planning import guide](../../docs/PLAN-IMPORT.md).

@@ -132,6 +132,8 @@ export type Project = {
   repository: Repository | null; version: number; createdAt: string; updatedAt: string;
   repositories?: Repository[];
   importedPlan?: { document: PlanDocument; fingerprint: string; fileName: string; importedAt: string };
+  /** Set when a Lead archives the project: hidden from lists, read-only, and its booked hours no longer count. */
+  archivedAt?: string | null;
   trackingMode?: "scheduled" | "flexible";
   primaryOwnerId?: string | null;
   helperIds?: string[];
@@ -140,7 +142,7 @@ export function projectRepositories(project: Project): Repository[] {
   const list=[...(project.repository?[project.repository]:[]),...(project.repositories??[])];
   return list.filter((repo,index)=>list.findIndex(other=>other.url.toLowerCase()===repo.url.toLowerCase())===index);
 }
-export type Activity = { id: number; projectId: string; message: string; createdAt: string };
+export type Activity = { id: number; projectId: string; message: string; createdAt: string; via?: string | null };
 
 export const projectInput = z.object({
   title: z.string().trim().min(3).max(100),

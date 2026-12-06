@@ -68,6 +68,10 @@ export async function readMutation(request: Request, maxBytes = 96_000): Promise
   if (originUrl.host.toLowerCase() !== expectedHost) {
     throw new AppError("This workspace accepts same-origin changes only", 403);
   }
+  return readJsonBody(request, maxBytes);
+}
+/** Reads a JSON body with a size cap. Callers check who is sending it first. */
+export async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
   if (!request.headers.get("content-type")?.includes("application/json")) throw new AppError("Use a JSON request", 415);
   const reader = request.body?.getReader(); if (!reader) throw new AppError("Missing request body");
   const chunks: Uint8Array[] = []; let size = 0;

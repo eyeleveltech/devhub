@@ -1,13 +1,68 @@
 import { createHash } from "node:crypto";
+import type { z } from "zod";
 import { planDocumentSchema, type PlanDocument } from "./plan-document";
 import { validateGraph, hydratePlan } from "./planning";
 import { AppError, repositoryUrl } from "./workflow";
 import type { ProjectInput } from "./model";
 
+/** Every problem found in a plan file, in plain words, so one round with the AI chat can fix them all. */
+export class PlanProblems extends AppError {
+  constructor(readonly problems: string[]) {
+    super(problems.length === 1 ? problems[0] : `This plan has ${problems.length} problems:\n${problems.map((p) => `- ${p}`).join("\n")}`, 400);
+  }
+}
+const MAX_PROBLEMS = 25;
+const ITEM_NAMES: Record<string, string> = { features: "feature", milestones: "milestone", deliverables: "deliverable", tasks: "task", assumptions: "assumption", platformWork: "platform work", acceptanceCriteria: "acceptance criterion", checks: "check", requirements: "requirement", userFlow: "user flow step", evidence: "evidence item", risks: "risk", questions: "question", dependsOn: "dependency", dependsOnMilestones: "milestone dependency", featureIds: "feature reference", platforms: "platform", launchOrder: "launch order entry", holidays: "holiday" };
+/** Where a schema problem sits, named the way a person reads the plan: milestone 2 "Design" › task 1 "Wireframes". */
+function describeIssue(issue: z.core.$ZodIssue, root: unknown): string {
+  const parts: string[] = []; let value: unknown = root; let field = "";
+  issue.path.forEach((segment, index) => {
+    const parent = value; value = parent && typeof parent === "object" ? (parent as Record<PropertyKey, unknown>)[segment as PropertyKey] : undefined;
+    const container = issue.path[index - 1];
+    if (typeof segment === "number" && typeof container === "string") {
+      const item = value && typeof value === "object" ? value as Record<string, unknown> : null;
+      const label = item && typeof (item.title ?? item.name) === "string" ? ` "${String(item.title ?? item.name).slice(0, 60)}"` : item && typeof item.id === "string" ? ` (${item.id})` : "";
+      parts.pop(); parts.push(`${ITEM_NAMES[container] ?? container} ${segment + 1}${label}`); field = "";
+    } else if (typeof segment === "string") {
+      const last = index === issue.path.length - 1;
+      if (!last && segment === "project") parts.push("project details");
+      else if (last || segment !== "plan") { parts.push(segment); field = segment; }
+    }
+  });
+  if (field) parts.pop();
+  const joined = parts.join(" › "); const where = joined ? joined[0].toUpperCase() + joined.slice(1) : "The file";
+  const missing = issue.code === "invalid_type" && value === undefined;
+  const text = missing ? `${field ? `${field} ` : ""}is missing${"expected" in issue && issue.expected ? ` (it must be ${issue.expected === "array" ? "a list" : issue.expected === "object" ? "an object" : `a ${issue.expected}`})` : ""}` : `${field ? `${field}: ` : ""}${plainMessage(issue)}`;
+  return `${where}: ${text}`;
+}
+
+/** Zod's wording for the common cases, rewritten for the person reading the upload error. */
+function plainMessage(issue: z.core.$ZodIssue): string {
+  const sizes = (origin: unknown, n: number) => origin === "string" ? `${n} character${n === 1 ? "" : "s"}` : origin === "array" ? `${n} item${n === 1 ? "" : "s"}` : String(n);
+  if (issue.code === "too_small") {
+    const n = Number(issue.minimum);
+    if (issue.origin === "string" && n === 1) return "must not be empty";
+    return issue.origin === "string" || issue.origin === "array" ? `needs at least ${sizes(issue.origin, n)}` : `must be at least ${n}`;
+  }
+  if (issue.code === "too_big") return issue.origin === "string" || issue.origin === "array" ? `can have at most ${sizes(issue.origin, Number(issue.maximum))}` : `must be at most ${Number(issue.maximum)}`;
+  if (issue.code === "invalid_value") return `must be one of: ${issue.values.map((v) => JSON.stringify(v)).join(", ")}`;
+  if (issue.code === "unrecognized_keys") return `has fields the format does not allow: ${issue.keys.join(", ")}. Remove them`;
+  if (issue.code === "invalid_type") return `must be ${issue.expected === "array" ? "a list" : issue.expected === "object" ? "an object" : `a ${issue.expected}`}`;
+  return issue.message;
+}
+
 export function validatePlanDocument(value: unknown): PlanDocument {
-  const doc = planDocumentSchema.parse(value); const p = doc.project;
-  const fail = (message: string): never => { throw new AppError(message); };
-  repositoryUrl(p.repositoryUrl);
+  const parsed = planDocumentSchema.safeParse(value);
+  if (!parsed.success) {
+    const all = parsed.error.issues.map((issue) => describeIssue(issue, value));
+    const unique = [...new Set(all)];
+    throw new PlanProblems(unique.length > MAX_PROBLEMS ? [...unique.slice(0, MAX_PROBLEMS), `…and ${unique.length - MAX_PROBLEMS} more of the same kind`] : unique);
+  }
+  const doc = parsed.data; const p = doc.project;
+  const problems: string[] = [];
+  const fail = (message: string) => { if (!problems.includes(message)) problems.push(message); };
+  const finish = () => { if (problems.length) throw new PlanProblems(problems.slice(0, MAX_PROBLEMS)); };
+  try { repositoryUrl(p.repositoryUrl); } catch (error) { fail(error instanceof Error ? error.message : "Use a GitHub repository URL"); }
   if (new Set(p.platforms).size !== p.platforms.length) fail("Select each project platform only once");
   if (p.startDate && p.targetDate && p.targetDate < p.startDate) fail("Target date must be on or after the start date");
   const clients = p.platforms.filter((x) => x !== "backend-api"); const launches = clients.length ? clients : p.platforms;
@@ -17,9 +72,9 @@ export function validatePlanDocument(value: unknown): PlanDocument {
   const visited = new Set<string>(); const visiting = new Set<string>();
   function visitFeature(id: string) {
     if (visited.has(id)) return;
-    if (visiting.has(id)) fail("Feature dependencies contain a cycle");
-    const feature = features.get(id); if (!feature) fail(`Unknown feature dependency: ${id}`);
-    visiting.add(id); feature!.dependencies.forEach(visitFeature); visiting.delete(id); visited.add(id);
+    if (visiting.has(id)) { fail("Feature dependencies contain a cycle"); return; }
+    const feature = features.get(id); if (!feature) { fail(`Unknown feature dependency: ${id}`); return; }
+    visiting.add(id); feature.dependencies.forEach(visitFeature); visiting.delete(id); visited.add(id);
   }
   doc.features.forEach((f) => {
     visitFeature(f.id);
@@ -27,12 +82,13 @@ export function validatePlanDocument(value: unknown): PlanDocument {
     if (f.scope === "included" && f.platformWork.some((w) => w.intent !== "none" && !p.platforms.includes(w.platform))) fail(`Included work for ${f.name} must use selected delivery platforms`);
     if (f.scope === "included" && f.dependencies.some((id) => features.get(id)?.scope !== "included")) fail(`${f.name} depends on a feature outside this release. Include that prerequisite or record its confirmed baseline inside this feature's evidence instead.`);
   });
-  try { validateGraph(doc.plan); } catch (error) { fail(error instanceof Error ? error.message : "Invalid plan dependency graph"); }
+  // The rest walks the dependency graph, so it needs a sound graph first.
+  try { validateGraph(doc.plan); } catch (error) { fail(error instanceof Error ? error.message : "Invalid plan dependency graph"); finish(); }
   const milestones = new Map(doc.plan.milestones.map((m) => [m.id, m]));
   const taskMilestones = new Map(doc.plan.milestones.flatMap((m) => m.deliverables.flatMap((d) => d.tasks.map((t) => [t.id, m.id] as const))));
   const ancestors = (id: string) => {
     const result = new Set<string>();
-    function collect(key: string) { for (const parent of milestones.get(key)!.dependsOnMilestones) if (!result.has(parent)) { result.add(parent); collect(parent); } }
+    function collect(key: string) { for (const parent of milestones.get(key)?.dependsOnMilestones ?? []) if (!result.has(parent)) { result.add(parent); collect(parent); } }
     collect(id); return result;
   };
   for (const m of doc.plan.milestones) {
@@ -43,13 +99,13 @@ export function validatePlanDocument(value: unknown): PlanDocument {
       if (new Set(d.featureIds).size !== d.featureIds.length) fail(`Duplicate feature references in ${d.title}`);
       for (const id of d.featureIds) {
         const feature = features.get(id);
-        if (!feature) fail(`Unknown feature reference: ${id}`);
-        if (feature!.scope !== "included") fail(`Later or excluded feature ${feature!.name} must not have scheduled deliverables`);
-        if (!d.platforms.some((x) => feature!.platformWork.some((w) => w.platform === x && w.intent !== "none"))) fail(`Deliverable ${d.title} does not match its feature platforms`);
+        if (!feature) { fail(`Unknown feature reference: ${id}`); continue; }
+        if (feature.scope !== "included") fail(`Later or excluded feature ${feature.name} must not have scheduled deliverables`);
+        if (!d.platforms.some((x) => feature.platformWork.some((w) => w.platform === x && w.intent !== "none"))) fail(`Deliverable ${d.title} does not match its feature platforms`);
       }
       for (const task of d.tasks) for (const dependency of task.dependsOn) {
-        const parent = taskMilestones.get(dependency)!;
-        if (parent !== m.id && !upstream.has(parent)) fail(`Milestone ${m.title} must depend on the milestone containing task ${dependency}`);
+        const parent = taskMilestones.get(dependency);
+        if (parent && parent !== m.id && !upstream.has(parent)) fail(`Milestone ${m.title} must depend on the milestone containing task ${dependency}`);
       }
     }
   }
@@ -58,7 +114,7 @@ export function validatePlanDocument(value: unknown): PlanDocument {
   const normal = (s: string) => s.trim().toLowerCase();
   for (const feature of included) for (const work of feature.platformWork.filter((w) => w.intent !== "none")) {
     const coverage = doc.plan.milestones.flatMap((m) => m.deliverables).filter((d) => d.featureIds.includes(feature.id) && d.platforms.includes(work.platform));
-    if (!coverage.length) fail(`Missing deliverable coverage for ${feature.name} on ${work.platform}`);
+    if (!coverage.length) { fail(`Missing deliverable coverage for ${feature.name} on ${work.platform}`); continue; }
     const checks = new Set(coverage.flatMap((d) => d.checks).map(normal));
     if (feature.acceptanceCriteria.some((check) => !checks.has(normal(check)))) fail(`Copy every acceptance criterion for ${feature.name} into its ${work.platform} deliverable checks`);
   }
@@ -74,14 +130,16 @@ export function validatePlanDocument(value: unknown): PlanDocument {
     if (required.some((q) => !upstream.has(q.id))) fail(`Release ${m.title} must depend on its quality milestones`);
     if (p.launchStrategy === "staggered" && m.platforms.filter((x) => x !== "backend-api").length > 1) fail("Staged launches need separate client release milestones");
   }
-  const releaseFor = (target: string) => doc.plan.milestones.find((m) => m.phase === "release" && m.platforms.some((x) => x === target))!;
+  const releaseFor = (target: string) => doc.plan.milestones.find((m) => m.phase === "release" && m.platforms.some((x) => x === target));
   if (p.launchStrategy === "staggered") p.launchOrder.forEach((target, index) => {
     if (target === "backend-api") return;
-    const release = releaseFor(target); const upstream = ancestors(release.id);
-    if (index > 0 && !upstream.has(releaseFor(p.launchOrder[index - 1]).id)) fail("Release milestones must follow the selected launch order");
-    if (p.platforms.includes("backend-api") && !upstream.has(releaseFor("backend-api").id)) fail("Release the shared backend before staged clients");
+    const release = releaseFor(target); if (!release) return;
+    const upstream = ancestors(release.id); const previous = index > 0 ? releaseFor(p.launchOrder[index - 1]) : undefined; const backend = releaseFor("backend-api");
+    if (previous && !upstream.has(previous.id)) fail("Release milestones must follow the selected launch order");
+    if (p.platforms.includes("backend-api") && backend && !upstream.has(backend.id)) fail("Release the shared backend before staged clients");
     for (const later of p.launchOrder.slice(index + 1)) if (doc.plan.milestones.some((q) => q.phase === "quality" && q.platforms.includes(later) && upstream.has(q.id))) fail("An earlier staged release cannot wait for later client QA");
   });
+  finish();
   return doc;
 }
 

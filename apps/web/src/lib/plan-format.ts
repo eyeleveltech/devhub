@@ -1,9 +1,9 @@
 import example from "./plan-example.json";
 import { planFileSchema } from "./plan-document";
 
-export const codexPlanInstructions = `# Create an importable Dev Hub plan
+export const planInstructions = `# Create an importable Dev Hub plan
 
-I use Dev Hub to track developer delivery. Plan this product with me in this Codex chat, then create a UTF-8 JSON file named dev-hub-plan.json using the attached schema and example. Dev Hub imports the file locally; it will not call an AI or regenerate your tasks.
+I use Dev Hub to track developer delivery. Plan this product with me in this chat, then create a UTF-8 JSON file named dev-hub-plan.json using the attached schema and example. Dev Hub imports the file locally; it will not call an AI or regenerate your tasks. If you are an agent connected to Dev Hub (its MCP tools are available to you), call add_plan with the finished plan instead of writing a file.
 
 Read the product documents and, for an existing product, inspect the repository. Clarify material missing decisions with me. Preserve detailed features rather than reducing the product to a few module names. Produce the actual milestones, deliverables, acceptance checks, tasks, estimates and dependencies.
 
@@ -25,12 +25,12 @@ Read the product documents and, for an existing product, inspect the repository.
 
 ## Revisions and validation
 
-Download/extract the planning kit and run the bundled validator with Node 20 or newer:
+If you can run commands, extract the planning kit and run the bundled validator with Node 20 or newer:
 
     node validate-dev-hub-plan.mjs dev-hub-plan.json
     node validate-dev-hub-plan.mjs dev-hub-plan.json --json
 
-It needs no npm install or API key. Fix every validation error before returning the file. Include its validation report with your summary.
+It needs no npm install or API key. Fix every validation error before returning the file. Include its validation report with your summary. If you cannot run commands, check the file carefully against the rules above and tell me to run the validator myself before uploading.
 
 To revise an existing project, ask me for the exported current plan and progress context from Dev Hub's Revisions tab. Keep revisionOf metadata intact. Reuse all existing feature, milestone, deliverable and task IDs for the same work. Never recycle an old ID for different work. Keep started/completed tasks' scope, estimates, dependencies and location unchanged; add follow-up tasks with new IDs. Preserve completed work in the full plan; progress is read-only context, not trusted input to the importer. A revised file is uploaded to the existing project's Revisions tab. Active changes are proposed and reviewed before applying.
 
@@ -42,6 +42,6 @@ The example is fictional and only demonstrates structure. Replace its content wi
 `;
 
 export const planFormatExample = example;
-export function completeCodexKit() {
-  return `${codexPlanInstructions}\n## JSON Schema\n\n\`\`\`json\n${JSON.stringify(planFileSchema(), null, 2)}\n\`\`\`\n\n## Valid fictional example\n\n\`\`\`json\n${JSON.stringify(example, null, 2)}\n\`\`\`\n`;
+export function completePlanKit() {
+  return `${planInstructions}\n## JSON Schema\n\n\`\`\`json\n${JSON.stringify(planFileSchema(), null, 2)}\n\`\`\`\n\n## Valid fictional example\n\n\`\`\`json\n${JSON.stringify(example, null, 2)}\n\`\`\`\n`;
 }

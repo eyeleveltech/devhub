@@ -7,7 +7,7 @@ import path from "node:path";
 import example from "../src/lib/plan-example.json";
 import { validatePlanDocument } from "../src/lib/plan-import";
 import { planFileSchema } from "../src/lib/plan-document";
-import { completeCodexKit } from "../src/lib/plan-format";
+import { completePlanKit } from "../src/lib/plan-format";
 import { generateLocalPlan } from "../src/lib/planning";
 import { allDeliverables, allTasks, projectInput } from "../src/lib/model";
 import { WorkspaceStore } from "../src/lib/store";
@@ -18,7 +18,7 @@ test("the downloadable format matches the runtime schema and valid example", () 
   assert.equal(doc.features.length, 2); assert.equal(doc.features[1].scope, "later");
   assert.deepEqual(JSON.parse(readFileSync(new URL("../../../docs/templates/dev-hub-plan.schema.json", import.meta.url), "utf8")), planFileSchema());
   assert.deepEqual(JSON.parse(readFileSync(new URL("../../../docs/templates/dev-hub-plan.template.json", import.meta.url), "utf8")), example);
-  assert.equal(readFileSync(new URL("../../../docs/templates/CODEX-PLAN-FORMAT.md", import.meta.url), "utf8").trim(), completeCodexKit().trim());
+  assert.equal(readFileSync(new URL("../../../docs/templates/PLAN-FORMAT.md", import.meta.url), "utf8").trim(), completePlanKit().trim());
 });
 
 test("import preserves authored tasks and detailed future scope without regenerating a plan", () => {
@@ -54,7 +54,7 @@ test("imported details and per-platform work survive SQLite reopen and export", 
   try {
     store.saveMember({ name: "Lead", role: "Lead", hoursPerWeek: 40 });
     const doc = structuredClone(example); doc.project.startDate = "2030-01-07";
-    const p = store.importPlan(doc, "codex-plan.json"); assert.ok(p.plan.forecastDate);
+    const p = store.importPlan(doc, "ai-plan.json"); assert.ok(p.plan.forecastDate);
     store.close(); store = new WorkspaceStore(path.join(dir, "test.sqlite"));
     assert.deepEqual(store.project(p.id).importedPlan!.document, validatePlanDocument(doc));
     assert.deepEqual(store.exportData().projects[0].importedPlan!.document.features, doc.features);

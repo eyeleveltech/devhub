@@ -34,3 +34,11 @@ export async function PATCH(request: Request, context: Context) {
     return Response.json({ project: getStore().act(id, action, viewer.login) });
   } catch (error) { return errorResponse(error); }
 }
+/** A Lead deletes a draft that was never approved. Approved projects are archived instead. */
+export async function DELETE(request: Request, context: Context) {
+  try {
+    await requireLead(request); const { id } = await context.params;
+    const { version } = z.strictObject({ version: z.number().int().positive() }).parse(await readMutation(request, 4_000));
+    getStore().deleteDraft(id, version); return Response.json({ deleted: true });
+  } catch (error) { return errorResponse(error); }
+}

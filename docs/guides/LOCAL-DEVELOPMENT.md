@@ -18,7 +18,7 @@ Open the Local URL printed by Next.js, normally http://127.0.0.1:3100. The serve
 For normal use, double-click `START-DEV-HUB.cmd` at the repository root; it builds and runs the stable local server. Use `pnpm dev` when editing code and needing Fast Refresh. Tailwind source scanning is limited to `src` so generated files, documents and runtime output stay outside the style watcher.
 
 1. Open **Team & capacity** and add yourself as Lead, then the people available for project work. Enter actual hours/week allocated to projects.
-2. Open **Plan project > Upload Codex plan**. Download the planning format, give it to your other Codex chat and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
+2. Open **Plan project > Upload plan**. Download the planning format, give it to your AI chat (ChatGPT, Claude or similar) and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
 3. Generate a draft. Without team capacity or a start date the plan remains undated.
 4. Inspect milestones and tasks; adjust estimates, titles and suggested owners. Review assumptions and the forecast. Approve the plan explicitly.
 5. Use **My Work** to start tasks, add evidence and submit for review. Accept tasks, then verify deliverable checks with an evidence URL and version. Sign off milestones once their required dependency milestones are signed off.
@@ -37,9 +37,9 @@ The exact resolved versions are recorded in `pnpm-lock.yaml`. UI pages fetch fro
 
 ## Planning behavior
 
-### Import a plan from another Codex chat
+### Import a plan from an AI chat
 
-The downloadable Codex planning kit contains instructions, a schema, a valid fictional example and a standalone Node validator. A [readable format](../templates/CODEX-PLAN-FORMAT.md) is also available. The [import guide](../CODEX-PLAN-IMPORT.md) explains the workflow. Import accepts up to 500 KB of UTF-8 JSON, retains up to 200 detailed features (including future scope), and directly imports up to 20 milestones and 320 authored tasks. Requirements, user flows, evidence notes and per-platform work remain accessible in the project's Features tab. The importer does not call AI, analyse a repository or regenerate tasks. Existing capacity scheduling and draft approval still apply. Identical new-plan imports open the existing project; invalid files and previews leave storage unchanged. Use an imported project's Revisions tab to export plan/progress context, review changes and apply a revision to that same project. Active plans use explicit proposals and scope/risk acknowledgement. Existing task IDs, progress, owners and evidence are preserved; started/completed tasks cannot be rewritten or removed. Ready work may change, with removed work archived. Changes to acceptance invalidate affected sign-offs for fresh review. Run `pnpm prepare:kit` after changing the contract; dev/build run it automatically.
+The downloadable planning kit contains instructions, a schema, a valid fictional example and a standalone Node validator. A [readable format](../templates/PLAN-FORMAT.md) is also available. The [import guide](../PLAN-IMPORT.md) explains the workflow. Import accepts up to 500 KB of UTF-8 JSON, retains up to 200 detailed features (including future scope), and directly imports up to 20 milestones and 320 authored tasks. Requirements, user flows, evidence notes and per-platform work remain accessible in the project's Features tab. The importer does not call AI, analyse a repository or regenerate tasks. Existing capacity scheduling and draft approval still apply. Identical new-plan imports open the existing project; invalid files and previews leave storage unchanged. Use an imported project's Revisions tab to export plan/progress context, review changes and apply a revision to that same project. Active plans use explicit proposals and scope/risk acknowledgement. Existing task IDs, progress, owners and evidence are preserved; started/completed tasks cannot be rewritten or removed. Ready work may change, with removed work archived. Changes to acceptance invalidate affected sign-offs for fresh review. Run `pnpm prepare:kit` after changing the contract; dev/build run it automatically.
 
 ### Manual planning
 
@@ -121,7 +121,7 @@ The UI uses native dialogs, keyboard focus, pointer-only press feedback, gated h
 
 You can also double-click `START-DEV-HUB.cmd` in the repository root to start the development server. Verification servers are stopped after checks; run the launcher when you want to use the app.
 
-### Codex plan import verification on 3 December 2026
+### Plan import verification on 3 December 2026
 
 - Production build and TypeScript checks passed.
 - 33 domain tests passed, including format/schema consistency, exact task preservation, future scope, per-platform work, more than 12 features, SQLite reopen/export, idempotent imports, invalid fields/references/dates, release dependencies and dedicated request limits.

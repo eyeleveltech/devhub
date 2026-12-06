@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/eyeleveltech/devhub/actions/workflows/ci.yml/badge.svg)](https://github.com/eyeleveltech/devhub/actions/workflows/ci.yml)
 
-A developer delivery workspace for project plans, milestones, tasks, review evidence and GitHub repository context. Download the planning kit, prepare a plan in another Codex chat, then validate and import it. Revisions preserve existing work and require review before changing an active plan.
+A developer delivery workspace for project plans, milestones, tasks, review evidence and GitHub repository context. Download the planning kit, prepare a plan in an AI chat, then validate and import it. Revisions preserve existing work and require review before changing an active plan. Each person can also connect their own AI agent (Claude Code, Codex, Antigravity or any MCP client) to read projects and update their work here; see [docs/guides/CONNECT-AN-AGENT.md](docs/guides/CONNECT-AN-AGENT.md).
 
 ## Run locally
 
@@ -66,7 +66,7 @@ GitHub Actions checks TypeScript/tests, Compose configuration, the production Do
 ## Guides and local data
 
 - [Application and development guide](docs/guides/LOCAL-DEVELOPMENT.md)
-- [Codex plan imports and revisions](docs/CODEX-PLAN-IMPORT.md)
+- [Plan imports and revisions](docs/PLAN-IMPORT.md)
 - [Design manual](docs/design/DESIGN.md)
 - [Existing checkout and Docker migration](docs/guides/MONOREPO-MIGRATION.md)
 

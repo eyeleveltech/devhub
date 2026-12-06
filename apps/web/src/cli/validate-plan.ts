@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
-import { validatePlanDocument } from "../lib/plan-import";
+import { PlanProblems, validatePlanDocument } from "../lib/plan-import";
 import { PLAN_FILE_LIMIT } from "../lib/plan-document";
 
 const args = process.argv.slice(2); const asJson = args.includes("--json");
@@ -17,7 +17,7 @@ if (!file || args.includes("--help")) {
     const report = { valid: true, format: document.format, schemaVersion: document.schemaVersion, summary: { features: document.features.length, milestones: document.plan.milestones.length, deliverables: document.plan.milestones.reduce((sum, m) => sum + m.deliverables.length, 0), tasks: document.plan.milestones.reduce((sum, m) => sum + m.deliverables.reduce((n, d) => n + d.tasks.length, 0), 0) }, warnings };
     console.log(asJson ? JSON.stringify(report, null, 2) : `VALID: ${report.summary.features} features, ${report.summary.milestones} milestones, ${report.summary.tasks} tasks.\n${warnings.map((w) => `Note: ${w}`).join("\n")}`);
   } catch (error) {
-    const errors = error instanceof z.ZodError ? error.issues.slice(0, 50).map((issue) => `${issue.path.join(".") || "File"}: ${issue.message}`) : [error instanceof Error ? error.message : "Validation failed"];
+    const errors = error instanceof PlanProblems ? error.problems : error instanceof z.ZodError ? error.issues.slice(0, 50).map((issue) => `${issue.path.join(".") || "File"}: ${issue.message}`) : [error instanceof Error ? error.message : "Validation failed"];
     console.error(asJson ? JSON.stringify({ valid: false, errors }, null, 2) : `INVALID:\n${errors.map((e) => `- ${e}`).join("\n")}`);
     process.exitCode = 1;
   }
