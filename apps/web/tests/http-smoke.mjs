@@ -151,18 +151,22 @@ const revisions = await fetch(`${base}${revisionRoute}`).then((r) => r.json()); 
 const revisedHtml = await fetch(`${base}/projects/${imported.id}`).then((r) => r.text()); assert.match(revisedHtml, /Revisions/); assertRendered(revisedHtml, "revised project workspace");
 const revisionCsrf = await fetch(`${base}${revisionRoute}`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://attacker.example" }, body: JSON.stringify({ action: "preview", version: currentImported.version, document: activeRevision, fileName: "blocked.json" }) }); assert.equal(revisionCsrf.status, 403);
 const exported = await fetch(`${base}/api/export`).then((r) => r.json()); assert.equal(exported.projects.length, 3); assert.ok(exported.activity.length >= 10); assert.deepEqual(exported.projects.find((p) => p.id === multi.id).featureScopes, platformPayload.featureScopes); assert.deepEqual(exported.projects.find((p) => p.id === imported.id).importedPlan.document.features, importDocument.features); assert.equal(exported.revisions.length, 3, "two on the imported plan, one on the planner project");
-// Agents: page, notes, team rules, and the MCP endpoint (sign-in is off here, so agents act as the local Lead without a key).
+// Agents: page, notes, team rules, and the MCP endpoint. With sign-in off, agents act as the local Lead without a key;
+// with sign-in on (as in CI), the signed-in Lead creates a key and the agent sends it.
 {
-  const page = await fetch(`${base}/agents`); assert.equal(page.status, 200); const html = await page.text(); assert.match(html, /Connect an agent on this computer/); assertRendered(html, "/agents");
+  const signedIn = Boolean(process.env.DEV_HUB_TEST_COOKIE);
+  const page = await fetch(`${base}/agents`); assert.equal(page.status, 200); const html = await page.text(); assert.match(html, signedIn ? /Your agent keys/ : /Connect an agent on this computer/); assertRendered(html, "/agents");
   const { notes } = await call(`/api/projects/${imported.id}/notes`, { text: "Use pnpm. Never push to main.", version: 0 }, "PUT");
   assert.equal(notes.version, 1);
   await call(`/api/projects/${imported.id}/notes`, { text: "Stale write", version: 0 }, "PUT", 409);
   await call("/api/team-rules", { text: "Submit every task with its PR link.", version: 0 }, "PUT");
   const notesCsrf = await fetch(`${base}/api/team-rules`, { method: "PUT", headers: { "Content-Type": "application/json", Origin: "https://attacker.example" }, body: JSON.stringify({ text: "x", version: 1 }) }); assert.equal(notesCsrf.status, 403);
-  await call("/api/agent-keys", { label: "Claude" }, "POST", 409);
+  const agentKey = signedIn ? (await call("/api/agent-keys", { label: "Smoke agent" }, "POST", 201)).token : (await call("/api/agent-keys", { label: "Claude" }, "POST", 409), null);
+  if (signedIn) assert.match(agentKey, /^dhk_/);
   const notesTab = await fetch(`${base}/projects/${imported.id}?tab=notes`).then((r) => r.text()); assert.match(notesTab, /Use pnpm\. Never push to main\./); assertRendered(notesTab, "project notes tab");
 
-  const mcp = (body, headers = {}) => globalThis.fetch(`${base}/api/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) });
+  const mcp = (body, headers = {}) => globalThis.fetch(`${base}/api/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...(agentKey ? { Authorization: `Bearer ${agentKey}` } : {}), ...headers }, body: JSON.stringify(body) });
+  if (signedIn) assert.equal((await mcp({ jsonrpc: "2.0", id: 1, method: "ping" }, { Authorization: "" })).status, 401, "agents need a key when sign-in is on");
   const rpc = async (method, params, id = 1) => { const r = await mcp({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }); assert.equal(r.status, 200); return (await r.json()).result; };
   const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "1" } });
   assert.equal(init.protocolVersion, "2025-06-18"); assert.match(init.instructions, /connected to Dev Hub/);
