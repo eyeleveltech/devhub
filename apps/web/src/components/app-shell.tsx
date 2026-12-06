@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LayoutDashboard, FolderKanban, ListTodo, GitPullRequest, Users, Settings2, Plus, Sun, Moon, Menu, X, Layers, GitBranch } from "lucide-react";
+import { LayoutDashboard, FolderKanban, ListTodo, GitPullRequest, Users, Settings2, Plus, Sun, Moon, Menu, X, Layers, GitBranch, Gauge } from "lucide-react";
 
 const navigation = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/my-work", label: "My Work", icon: ListTodo },
+  { href: "/workload", label: "Workload", icon: Gauge },
   { href: "/reviews", label: "Reviews", icon: GitPullRequest },
   { href: "/repositories", label: "Repositories", icon: GitBranch },
 ];

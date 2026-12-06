@@ -19,7 +19,7 @@ async function call(route, body, method = "POST", expected = 200) {
   const response = await fetch(`${base}${route}`, { method, headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify(body) });
   const json = await response.json(); assert.equal(response.status, expected, JSON.stringify(json)); return json;
 }
-for (const route of ["/", "/planner", "/projects", "/team", "/my-work", "/reviews", "/repositories", "/settings"]) {
+for (const route of ["/", "/planner", "/projects", "/team", "/my-work", "/workload", "/reviews", "/repositories", "/settings"]) {
   const response = await fetch(base + route); assert.equal(response.status, 200, route); const html = await response.text(); assert.match(html, /Dev Hub/); assertRendered(html, route);
   // Every page gets a fresh script nonce, and every inline script carries it.
   const csp = response.headers.get("content-security-policy") ?? ""; const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
@@ -58,6 +58,11 @@ await call(route, { action: "signOff", version: 1, milestoneId: project.plan.mil
   const { leave } = await call("/api/leave", { memberId: developer.id, startDate: "2030-02-04", endDate: "2030-02-05", note: "Smoke leave" }, "POST", 201);
   await call("/api/leave", { memberId: developer.id, startDate: "2030-02-05", endDate: "2030-02-05" }, "POST", 409);
   const team = await fetch(`${base}/team`).then((r) => r.text()); assertRendered(team, "team with leave"); assert.match(team, /Smoke leave/); assert.match(team, /2nd and 4th Saturday off/);
+  for (const weeks of [2, 8, 99]) {
+    const workload = await fetch(`${base}/workload?weeks=${weeks}`).then((r) => r.text()); assertRendered(workload, `workload ${weeks}`);
+    assert.match(workload, /Test developer/); assert.match(workload, /Project hours available/);
+    assert.match(workload, new RegExp(`aria-current="page"[^>]*>${weeks === 99 ? 4 : weeks} weeks`), "an unknown period falls back to 4 weeks");
+  }
   const crossSite = await fetch(`${base}/api/leave`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: leave.id }) }); assert.equal(crossSite.status, 403);
   await call("/api/leave", { id: leave.id }, "DELETE");
 }
