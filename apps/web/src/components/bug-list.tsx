@@ -44,7 +44,7 @@ export function BugList({ bugs, projects, members, isLead, viewerMemberId, initi
   }
 
   return <>
-    <div className="page-header"><div><p className="eyebrow">Quality</p><h1>Bugs</h1><p>Report what is broken with clear steps, fix it, and have a Lead check the fix before it is closed.</p></div>
+    <div className="page-header"><div><h1>Bugs</h1><p>Report what is broken with clear steps, fix it, and have a Lead check the fix before it is closed.</p></div>
       <Button variant="primary" onClick={() => { setError(""); setOpen(true); }} disabled={!projects.length} title={projects.length ? undefined : "No projects are shared with you yet"}><Plus size={16} />Report bug</Button></div>
     <div className="metrics-strip">
       <div><div className="metric-label">Not closed</div><div className="metric-value">{active.length}</div><div className="metric-context">{active.filter((b) => !b.assigneeId).length} unassigned</div></div>

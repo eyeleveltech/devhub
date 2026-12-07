@@ -52,7 +52,7 @@ export function BugDetail({ bug, project, members, isLead, viewerMemberId }: { b
 
   return <>
     <nav aria-label="Breadcrumb" className="back-link"><Link href="/bugs">Bugs</Link><span aria-hidden="true">/</span><span aria-current="page">{bug.key}</span></nav>
-    <div className="page-header"><div><p className="eyebrow">{bug.key} · <Link className="text-link" href={`/projects/${project.id}`}>{project.title}</Link></p><h1>{bug.title}</h1><div className="row" style={{ marginTop: 14 }}><Badge tone={severityTone[bug.severity]}>{severityNames[bug.severity]}</Badge><Badge tone={stateTone[bug.status]}>{bugStateNames[bug.status]}</Badge></div></div>
+    <div className="page-header"><div><p className="page-context"><span className="task-key">{bug.key}</span> · <Link className="text-link" href={`/projects/${project.id}`}>{project.title}</Link></p><h1>{bug.title}</h1><div className="row" style={{ marginTop: 14 }}><Badge tone={severityTone[bug.severity]}>{severityNames[bug.severity]}</Badge><Badge tone={stateTone[bug.status]}>{bugStateNames[bug.status]}</Badge></div></div>
       {(isLead || mine || reporter) && (!closed || isLead) ? <Button onClick={() => { setFormError(""); setEditing(true); }}>Edit details</Button> : null}</div>
     {error ? <div style={{ marginBottom: 20 }}><Message error>{error}</Message></div> : null}
     {bug.reviewNotes && !closed && bug.status !== "fixed" ? <div className="notice"><TriangleAlert size={18} aria-hidden="true" /><div><strong>Reopened: still to fix</strong>{bug.reviewNotes}</div></div> : null}

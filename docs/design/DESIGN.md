@@ -1,6 +1,6 @@
 # Dev Hub design manual
 
-Version 0.2 · 2 December 2026 · Graphite and porcelain visual revision. The user has confirmed the application name **Dev Hub** and requested a more premium alternative to the original color system.
+Version 0.3 · 7 December 2026 · Working-density refinement of the graphite and porcelain direction (see section 13). Version 0.2 · 2 December 2026 · Graphite and porcelain visual revision. The user has confirmed the application name **Dev Hub** and requested a more premium alternative to the original color system.
 
 Dev Hub helps a small development team turn a project brief into a build plan, milestone plan and working release. Its interface must make the next action obvious and keep every delivery claim connected to evidence. This manual governs the planned application; it does not indicate that the application has been implemented.
 
@@ -186,3 +186,18 @@ References were read from public product pages and official documentation; the b
 - [GitHub Projects](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/about-projects): adaptable table/board/roadmap views linked to issues and PRs. Dev Hub adds a brief-to-plan workflow and distinguishes code evidence from acceptance.
 
 Before app implementation, review this visual direction and the product design together. During implementation, verify real font rendering, overflow at each breakpoint, keyboard/focus behavior, light/dark contrast, error states and real data persistence. Current artifact checks cover token consistency, 52 color-contrast pairs, document structure and JavaScript syntax. Browser rendering and interaction remain unverified: the browser host was unavailable, and native Chrome inspection was stopped because Computer Use could not confidently determine its current URL.
+
+## 13. Refinement v0.3 (7 December 2026)
+
+The user kept the graphite and porcelain world and asked for every screen to be refined for daily pilot use, with the sidebar and the page scrolling separately. These rules now apply in the application:
+
+- **Separate scrolling.** From 761px up, the sidebar and the main area each scroll on their own; the top bar stays with the page and a new route starts at the top. Phones keep normal document scrolling and the menu drawer.
+- **No eyebrow labels.** Pages open with the heading itself. Facts that used to sit above a title (a project's platforms, a bug's key) appear as a meta line under or beside it.
+- **Page headings name the page** (Overview, My Work, Workload) at 28px, -0.03em tracking.
+- **A row is one link.** Task, project, bug and checkpoint rows are clickable through their title link, which covers the row; a chevron marks them. Rows do not repeat "Open task" or "Open project" buttons. Decision buttons that name an action (Verify result, Review task, Decide) stay.
+- **Overview layout:** one "Needs action" panel (Blocked, Overdue, Waiting for review, Ready to start; five rows each, then a link to the full list) beside Next checkpoints and Who is working on what. A task is listed once; blocked, in-review and startable work carries its lateness in its own group.
+- **Counts are plain numbers** in a small neutral capsule, not status badges. Status badges stay for status and never wrap.
+- **Summary strips** are one bordered band of three cells with 22px values, not a row of hero numbers.
+- **Errors** use a tinted full border, not a coloured side stripe.
+- **Interaction:** row hover changes background only (no movement); pressing a row shows the accent-soft surface at once.
+- Text selection, the caret and scrollbars use palette colours.

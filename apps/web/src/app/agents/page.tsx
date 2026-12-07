@@ -19,7 +19,7 @@ export default async function AgentsPage() {
   const local = !authenticationRequired();
   const keys = agentKeyViews(viewer, agentKeys(), accounts(), store);
   return <>
-    <div className="page-header"><div><p className="eyebrow">Work with your AI agent</p><h1>Agents</h1><p>Connect Claude Code, Codex, Antigravity or another agent that supports MCP. It works as you: it reads the team rules and project notes, then keeps your tasks and bugs up to date here while you work.</p></div></div>
+    <div className="page-header"><div><h1>Agents</h1><p>Connect Claude Code, Codex, Antigravity or another agent that supports MCP. It works as you: it reads the team rules and project notes, then keeps your tasks and bugs up to date here while you work.</p></div></div>
     <ol className="agent-steps" style={{ marginBottom: 32 }}>
       <li><strong>Create a key</strong><p>One for each agent or computer. It carries your permissions, nothing more.</p></li>
       <li><strong>Paste the setup</strong><p>Dev Hub gives you the exact command or config for your agent.</p></li>
