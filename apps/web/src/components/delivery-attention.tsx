@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { deliveryOverview } from "@/lib/delivery-overview";
+import { StatusIcon } from "./ui";
 import { isOverdue, plural, shortDate, type Member, type Project, type Task } from "@/lib/model";
 
 type Entry = { project: Project; task: Task };
@@ -11,6 +12,7 @@ function WorkRow({ entry, members, detail, tone }: { entry: Entry; members: Memb
   const { project, task } = entry;
   const owner = members.find((m) => m.id === task.ownerId)?.name ?? "No owner yet";
   return <li className="work-row">
+    <StatusIcon status={task.status} blocked={Boolean(task.blocker)} late={isOverdue(task)} />
     <span className="task-key">{task.key}</span>
     <span className="work-row-main">
       <Link className="work-row-title stretched" data-key={task.key} href={`/projects/${project.id}?task=${task.id}`}>{task.title}</Link>
@@ -28,6 +30,9 @@ function Group({ title, items, members, detail, tone, more }: { title: string; i
     {items.length > SHOWN ? <Link className="work-group-more" href={more}>{items.length - SHOWN} more <ChevronRight size={14} aria-hidden="true" /></Link> : null}
   </section>;
 }
+
+/** A steady colour per person, so the same teammate is recognisable across lists. */
+export const avatarTone = (name: string) => `hsl(${[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 42% 46%)`;
 
 const lateNote = (task: Task) => task.dueDate && isOverdue(task) ? ` · was due ${shortDate(task.dueDate)}` : "";
 
@@ -60,7 +65,7 @@ export function DeliveryAttention({ projects, members }: { projects: Project[]; 
       <section className="panel" aria-labelledby="who-works">
         <div className="panel-heading"><h2 id="who-works">Who is working on what</h2><Link className="text-link subtle-label" href="/workload">Workload</Link></div>
         {view.workload.length ? <ul className="side-rows people">{view.workload.map(({ member, owned, assisting }) => <li key={member.id}>
-          <span className="avatar" aria-hidden="true">{member.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+          <span className="avatar" aria-hidden="true" style={{ background: avatarTone(member.name) }}>{member.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
           <span><span className="side-row-title">{member.name}</span><span className="side-row-meta">{plural(owned, "open task")}{assisting ? ` · assisting on ${assisting}` : ""}</span></span>
           <span className="side-row-hours tabular">{member.hoursPerWeek > 0 ? `${member.hoursPerWeek} h/wk` : "No hours set"}</span>
         </li>)}</ul> : <p className="panel-empty">Add team members to see ownership. <Link className="text-link" href="/team">Open Team</Link></p>}

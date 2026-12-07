@@ -3,6 +3,7 @@ import { AppError } from "@/lib/workflow";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/app-shell";
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = { title: { default: "Dev Hub — Plan, build, verify", template: "%s · Dev Hub" }, description: "Project planning, milestones and evidence-based developer delivery." };

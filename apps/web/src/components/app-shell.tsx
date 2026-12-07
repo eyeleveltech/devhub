@@ -2,24 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LayoutDashboard, FolderKanban, ListTodo, GitPullRequest, Users, Settings2, Plus, Sun, Moon, Menu, X, Layers, GitBranch, Gauge, Bug, Bot } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { LayoutDashboard, FolderKanban, ListTodo, GitPullRequest, Users, Settings2, Plus, Sun, Moon, Menu, X, GitBranch, Gauge, Bug, Bot, Search, LogOut } from "lucide-react";
+import { CommandMenu, type CommandPage } from "./command-menu";
 
-const navigation = [
+const navigation: CommandPage[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/my-work", label: "My Work", icon: ListTodo },
-  { href: "/workload", label: "Workload", icon: Gauge },
   { href: "/reviews", label: "Reviews", icon: GitPullRequest },
+  { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/workload", label: "Workload", icon: Gauge },
   { href: "/bugs", label: "Bugs", icon: Bug },
   { href: "/repositories", label: "Repositories", icon: GitBranch },
   { href: "/agents", label: "Agents", icon: Bot },
 ];
+const management: CommandPage[] = [{ href: "/team", label: "Team & capacity", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
+
+/** The Dev Hub mark: a hub with four spokes, drawn to sit inside the gradient tile. */
+function HubMark() {
+  return <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v5.3M12 16.2v5.3M2.5 12h5.3M16.2 12h5.3" /></svg>;
+}
+
 export function AppShell({ children, identity }: { children: ReactNode; identity?: {login: string; role: "lead" | "developer"; memberId: string | null} }) {
-  const pathname = usePathname(); const [menuOpen, setMenuOpen] = useState(false); const signedIn = Boolean(identity?.memberId);
+  const pathname = usePathname(); const [menuOpen, setMenuOpen] = useState(false); const [commandOpen, setCommandOpen] = useState(false);
+  const signedIn = Boolean(identity?.memberId); const lead = identity?.role !== "developer";
   useEffect(() => {
     const pointer = () => { document.documentElement.dataset.input = "pointer"; };
-    const keyboard = () => { document.documentElement.dataset.input = "keyboard"; };
+    const keyboard = (event: KeyboardEvent) => {
+      document.documentElement.dataset.input = "keyboard";
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setCommandOpen((open) => !open); }
+    };
     window.addEventListener("pointerdown", pointer, { passive: true }); window.addEventListener("keydown", keyboard);
     return () => { window.removeEventListener("pointerdown", pointer); window.removeEventListener("keydown", keyboard); };
   }, []);
@@ -27,7 +39,7 @@ export function AppShell({ children, identity }: { children: ReactNode; identity
   // Mobile drawer: move focus in on open, close on Escape, and return focus to the menu button.
   useEffect(() => {
     if (!menuOpen) return;
-    [...(sidebar.current?.querySelectorAll<HTMLElement>("a, button") ?? [])].find((el) => el.offsetParent !== null)?.focus(); // the wordmark is hidden on mobile
+    [...(sidebar.current?.querySelectorAll<HTMLElement>("a, button") ?? [])].find((el) => el.offsetParent !== null)?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setMenuOpen(false); menuButton.current?.focus(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -35,23 +47,48 @@ export function AppShell({ children, identity }: { children: ReactNode; identity
   // The main area scrolls on its own (the sidebar keeps its place), so a new page starts at its top.
   const mainScroll = useRef<HTMLDivElement>(null);
   useEffect(() => { setMenuOpen(false); mainScroll.current?.scrollTo({ top: 0 }); }, [pathname]);
-  function toggleTheme() {
+  const toggleTheme = useCallback(() => {
     const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("dev-hub-theme", theme); } catch { /* Theme remains active for this visit. */ }
-  }
-  const title = pathname === "/planner" ? "Plan a project" : navigation.find((n) => n.href === pathname)?.label ?? (pathname.startsWith("/projects/") ? "Project workspace" : pathname.startsWith("/bugs/") ? "Bug" : pathname === "/team" ? "Team & capacity" : pathname === "/settings" ? "Settings" : "Dev Hub");
+  }, []);
+  const closeCommand = useCallback(() => setCommandOpen(false), []);
+  const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const navLink = ({ href, label, icon: Icon }: CommandPage) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${isActive(href) ? "active" : ""}`} aria-current={pathname === href ? "page" : undefined}><Icon size={16} strokeWidth={1.7} />{label}</Link>;
+  const title = pathname === "/planner" ? "Plan a project" : [...navigation, ...management].find((n) => n.href === pathname)?.label ?? (pathname.startsWith("/projects/") ? "Project" : pathname.startsWith("/bugs/") ? "Bug" : "Dev Hub");
+  const section = pathname.startsWith("/projects/") ? { href: "/projects", label: "Projects" } : pathname.startsWith("/bugs/") ? { href: "/bugs", label: "Bugs" } : null;
+  const pages = lead ? [...navigation, ...management] : [...navigation, management[0]];
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <button type="button" className={`nav-scrim ${menuOpen ? "is-open" : ""}`} aria-hidden="true" tabIndex={-1} onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }} />
     <aside id="app-sidebar" ref={sidebar} className={`app-sidebar ${menuOpen ? "is-open" : ""}`}>
-      <Link href="/" className="wordmark" onClick={() => setMenuOpen(false)}><span className="brand-symbol"><Layers size={19} strokeWidth={1.6} /></span>Dev Hub<span className="alpha-tag">α</span></Link>
-      <div className="workspace-name"><span className="workspace-monogram">E</span><div>Development<span>{signedIn ? "Team workspace" : "Local workspace"}</span></div></div>
-      {identity?.role !== "developer" ? <Link href="/planner" className="button primary new-project" onClick={() => setMenuOpen(false)}><Plus size={16} />Plan project</Link> : null}
-      <div className="nav-caption">Workspace</div>
-      <nav aria-label="Workspace navigation">{navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`nav-link ${pathname === href || href !== "/" && pathname.startsWith(`${href}/`) ? "active" : ""}`} aria-current={pathname === href ? "page" : undefined}><Icon size={18} strokeWidth={1.7} />{label}</Link>)}</nav>
-      <div className="sidebar-bottom"><nav aria-label="Management"><Link href="/team" className={`nav-link ${pathname === "/team" ? "active" : ""}`} onClick={() => setMenuOpen(false)}><Users size={18} />Team & capacity</Link>{identity?.role !== "developer" ? <Link href="/settings" className={`nav-link ${pathname === "/settings" ? "active" : ""}`} onClick={() => setMenuOpen(false)}><Settings2 size={18} />Settings</Link> : null}</nav>{identity?.memberId ? <button className="button quiet" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => undefined); window.location.assign("/login"); }}>Sign out</button> : null}<div className="local-profile"><span className="avatar" aria-hidden="true">{(identity?.login ?? "L").slice(0, 1).toUpperCase()}</span><div>{identity?.login ?? "Local lead"}<span>{identity?.role === "developer" ? "Developer" : "Lead"}</span></div><button className="icon-button" onClick={toggleTheme} aria-label="Toggle light or dark theme"><Sun className="theme-sun" size={17} /><Moon className="theme-moon" size={17} /></button></div></div>
+      <div className="sidebar-head">
+        <Link href="/" className="wordmark" onClick={() => setMenuOpen(false)}><span className="brand-symbol"><HubMark /></span>Dev Hub</Link>
+        {lead ? <Link href="/planner" className="icon-button" aria-label="Plan a project" title="Plan a project" onClick={() => setMenuOpen(false)}><Plus size={16} /></Link> : null}
+      </div>
+      <button type="button" className="cmdk-trigger" onClick={() => { setMenuOpen(false); setCommandOpen(true); }}><Search size={15} aria-hidden="true" /><span>Search or jump to</span><kbd>Ctrl K</kbd></button>
+      <nav aria-label="Workspace navigation">{navigation.map(navLink)}</nav>
+      <div className="sidebar-bottom">
+        <nav aria-label="Management">{(lead ? management : management.slice(0, 1)).map(navLink)}</nav>
+        <div className="local-profile">
+          <span className="avatar" aria-hidden="true">{(identity?.login ?? "L").slice(0, 1).toUpperCase()}</span>
+          <div>{identity?.login ?? "Local lead"}<span>{identity?.role === "developer" ? "Developer" : "Lead"} · {signedIn ? "GitHub" : "Local mode"}</span></div>
+          <button className="icon-button" onClick={toggleTheme} aria-label="Switch light or dark theme" title="Switch theme"><Sun className="theme-sun" size={16} /><Moon className="theme-moon" size={16} /></button>
+          {signedIn ? <button className="icon-button" aria-label="Sign out" title="Sign out" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => undefined); window.location.assign("/login"); }}><LogOut size={16} /></button> : null}
+        </div>
+      </div>
     </aside>
-    <div className="app-main" ref={mainScroll}><header className="app-topbar"><div className="topbar-location"><button ref={menuButton} className="icon-button mobile-menu" aria-controls="app-sidebar" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={19} /> : <Menu size={19} />}</button><span className="topbar-workspace">Dev Hub</span><span className="crumb-slash">/</span><span>{title}</span></div><div className="local-indicator"><span />{signedIn ? "Signed in with GitHub" : "Trusted local mode"}</div></header><main id="main-content" className="page-content">{children}</main></div>
+    <div className="app-main" ref={mainScroll}>
+      <header className="app-topbar">
+        <div className="topbar-location">
+          <button ref={menuButton} className="icon-button mobile-menu" aria-controls="app-sidebar" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={18} /> : <Menu size={18} />}</button>
+          {section ? <><Link className="topbar-section" href={section.href}>{section.label}</Link><span className="crumb-slash" aria-hidden="true">/</span></> : null}<span className="topbar-title">{title}</span>
+        </div>
+        <button type="button" className="icon-button topbar-search" aria-label="Search or jump to" onClick={() => setCommandOpen(true)}><Search size={17} /></button>
+        <div className="local-indicator"><span />{signedIn ? "Signed in with GitHub" : "Trusted local mode"}</div>
+      </header>
+      <main id="main-content" className="page-content">{children}</main>
+    </div>
+    <CommandMenu open={commandOpen} onClose={closeCommand} pages={pages} canLead={lead} onToggleTheme={toggleTheme} />
   </div>;
 }

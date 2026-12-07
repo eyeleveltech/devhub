@@ -1,6 +1,6 @@
 # Dev Hub design manual
 
-Version 0.3 · 7 December 2026 · Working-density refinement of the graphite and porcelain direction (see section 13). Version 0.2 · 2 December 2026 · Graphite and porcelain visual revision. The user has confirmed the application name **Dev Hub** and requested a more premium alternative to the original color system.
+Version 1.0 · 7 December 2026 · Premium dark-first redesign at the Linear bar (see section 14); it supersedes the graphite and porcelain colours, type and shell described in sections 2–5 and 13 wherever they conflict. Version 0.3 · 7 December 2026 · Working-density refinement of the graphite and porcelain direction (see section 13). Version 0.2 · 2 December 2026 · Graphite and porcelain visual revision. The user has confirmed the application name **Dev Hub** and requested a more premium alternative to the original color system.
 
 Dev Hub helps a small development team turn a project brief into a build plan, milestone plan and working release. Its interface must make the next action obvious and keep every delivery claim connected to evidence. This manual governs the planned application; it does not indicate that the application has been implemented.
 
@@ -201,3 +201,20 @@ The user kept the graphite and porcelain world and asked for every screen to be 
 - **Errors** use a tinted full border, not a coloured side stripe.
 - **Interaction:** row hover changes background only (no movement); pressing a row shows the accent-soft surface at once.
 - Text selection, the caret and scrollbars use palette colours.
+
+## 14. Premium v1.0 (7 December 2026)
+
+The user rejected the v0.3 look and four alternative directions as "not modern and premium". They chose **Linear** as the closest reference, **dark first** (light follows, and the computer's setting picks), and asked for depth and motion instead of flat boxes or "printed paper" worlds. Calm and dense still apply.
+
+**Palette.** Dark: a near-black canvas (`--bg #08090A`) with the main area as a raised panel (`--surface #0F1012`), inner panels a step lighter (`--surface-subtle`). Light: a cool grey canvas with white panels. The brand accent is violet (`#6A5EF0` dark, `#5B4FE0` light) and is used for the primary action, focus, the active tab, the in-review state, capacity bars and selection, never as decoration. White on the accent passes 4.5:1 in both themes. Each theme also defines `--hover`, `--press`, `--glow`, `--scrim`, `--shadow-panel`, `--shadow-pop` and `--brand-soft`/`--brand-ink`.
+
+**Type.** Inter Variable, self-hosted (`@fontsource-variable/inter`), with `cv11`, `ss01` and `ss03`. Body text 13px, page titles 24px/600 at −0.022em, panel titles 14px. Task keys use the UI face with tabular numerals, not monospace.
+
+**Depth.** The sidebar sits on the bare canvas; the main area is an inset panel (8px margin, 12px radius, hairline border) with a faint violet light at its top. Panels carry a top highlight and a soft offset shadow. The top bar is translucent with a backdrop blur, because content scrolls under it.
+
+**Status icons.** Task state is a shape as well as a colour: an empty ring (ready), a half (in progress, amber), three quarters (in review, violet), filled with a tick (done), a dashed ring (blocked) and a red ring with a clock hand (late). They appear in the Overview, My Work, Reviews, milestone task rows and the Board.
+
+**New layouts.** A **command menu** (Ctrl K or ⌘K, or the sidebar search) jumps to any page, project or task and runs common actions. It opens with no animation because it is used many times a day. The **task and deliverable review dialogs are slide-in panels** from the right (a bottom sheet on phones) that ease in over 240ms on a drawer curve. Projects gain a **Board** tab with Ready, In progress, In review and Done columns.
+
+**Motion.** Hover changes the background only (120ms). Buttons and cards scale to 0.97–0.98 while pressed. The only authored entrance is the slide-in panel. Reduced-motion settings remove all transitions.
+

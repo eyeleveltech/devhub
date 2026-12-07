@@ -19,7 +19,18 @@ export function Message({ children, error = false }: { children: ReactNode; erro
   }, [error, children]);
   return <div ref={ref} className={`message ${error ? "error" : ""}`} role={error ? "alert" : "status"}>{children}</div>;
 }
-export function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+/** A task's state as a shape as well as a colour, so it reads without colour: ring, half, three quarters, filled; dashed when blocked, a clock when late. */
+export function StatusIcon({ status, blocked = false, late = false, size = 14 }: { status: "ready" | "in_progress" | "in_review" | "done"; blocked?: boolean; late?: boolean; size?: number }) {
+  const state = status === "done" ? "done" : blocked ? "blocked" : late ? "late" : status;
+  const label = { done: "Done", blocked: "Blocked", late: "Late", ready: "Ready", in_progress: "In progress", in_review: "In review" }[state];
+  return <svg className={`status-icon ${state}`} width={size} height={size} viewBox="0 0 14 14" role="img" aria-label={label}>
+    {state === "done" ? <><circle cx="7" cy="7" r="6" className="fill" /><path d="M4.4 7.2 6.2 9l3.4-3.6" className="tick" /></>
+      : state === "blocked" ? <circle cx="7" cy="7" r="5.5" className="ring" strokeDasharray="2.2 1.9" />
+      : state === "late" ? <><circle cx="7" cy="7" r="5.5" className="ring" /><path d="M7 4.3V7l1.7 1.1" className="hand" /></>
+      : <><circle cx="7" cy="7" r="5.5" className="ring" />{state === "in_progress" ? <path d="M7 3.2a3.8 3.8 0 0 1 0 7.6Z" className="fill" /> : state === "in_review" ? <path d="M7 7V3.2A3.8 3.8 0 1 1 3.2 7Z" className="fill" /> : null}</>}
+  </svg>;
+}
+export function Dialog({ open, onClose, title, children, variant = "modal" }: { open: boolean; onClose: () => void; title: string; children: ReactNode; variant?: "modal" | "sheet" }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -27,7 +38,7 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
-  return <dialog ref={ref} onClose={onClose} onCancel={(event) => { event.preventDefault(); onClose(); }} aria-label={title}><div className="dialog-heading"><h2>{title}</h2><Button variant="quiet" onClick={onClose} aria-label="Close dialog"><X size={19} /></Button></div>{children}</dialog>;
+  return <dialog ref={ref} className={variant === "sheet" ? "sheet" : undefined} onClose={onClose} onMouseDown={(event) => { const r = event.currentTarget.getBoundingClientRect(); if (variant === "sheet" && event.target === event.currentTarget && (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)) onClose(); }} onCancel={(event) => { event.preventDefault(); onClose(); }} aria-label={title}><div className="dialog-heading"><h2>{title}</h2><Button variant="quiet" onClick={onClose} aria-label="Close dialog"><X size={19} /></Button></div>{children}</dialog>;
 }
 export async function mutate<T>(url: string, body: unknown, method = "POST"): Promise<T> {
   let response: Response;
