@@ -14,7 +14,9 @@ import { AppError } from "./workflow";
 /**
  * What an AI agent can do in Dev Hub, acting as one person through their key. Every change goes through the
  * same store methods and permission checks as the browser. On top of those, agents never take the "commit"
- * steps (approve a plan, accept or send back work, verify, close or reopen bugs): those stay browser clicks.
+ * steps (approve a plan, verify, close or reopen bugs): those stay browser clicks. The one exception is review:
+ * an agent connected with a Lead's key may accept a task submitted for review, or send it back with feedback.
+ * Developers' agents can only submit work for review.
  */
 export type AgentCaller = {
   viewer: Viewer;
@@ -169,13 +171,33 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
-    name: "submit_task", description: "Submit a finished task for the Lead's review. Say what changed and how to check it; add the pull request or commit link when there is one. A Lead accepts it in the browser.",
+    name: "submit_task", description: "Submit a finished task for the Lead's review. Say what changed and how to check it; add the pull request or commit link when there is one. A Lead then accepts it or asks for changes.",
     input: z.strictObject({ projectId, taskKey, notes: z.string().trim().min(10, "Say what changed in at least a sentence").max(2000), evidenceUrl: z.string().trim().max(1000).optional().describe("Pull request, commit or preview link.") }),
     run: (ctx, a) => {
       const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey);
       if (task.status !== "in_progress") throw new AppError(`${task.key} is ${task.status.replace("_", " ")}. Start it before submitting.`, 409);
       const next = act(ctx, "submit_task", project, { action: "task", version: project.version, taskId: task.id, status: "in_review", evidenceUrl: a.evidenceUrl ?? task.evidenceUrl, notes: a.notes, blocker: task.blocker }, `Submitted ${task.key} for review`);
       return { ok: true, message: "Submitted. A Lead reviews it and accepts it or asks for changes.", task: taskView(next, findTask(next, task.key), ctx.store.members()) };
+    },
+  }),
+  tool({
+    name: "accept_task", leadOnly: true, description: "Accept a task that is In review, marking it Done. First check the submitted notes and evidence link against the deliverable's acceptance checks (get_task), and record what you checked as feedback. The task must have no blocker and its dependencies must be done.",
+    input: z.strictObject({ projectId, taskKey, feedback: z.string().trim().min(10, "Say what you checked in at least a sentence").max(2000).describe("What you checked and why the work is accepted. The developer sees this.") }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey);
+      if (task.status !== "in_review") throw new AppError(task.status === "done" ? `${task.key} is already accepted.` : `${task.key} is ${task.status.replace("_", " ")}. Only work submitted for review can be accepted.`, 409);
+      const next = act(ctx, "accept_task", project, { action: "task", version: project.version, taskId: task.id, status: "done", evidenceUrl: task.evidenceUrl, notes: task.notes, reviewNotes: a.feedback, blocker: task.blocker }, `Accepted ${task.key}`);
+      return { ok: true, message: "Accepted. The task is Done.", task: taskView(next, findTask(next, task.key), ctx.store.members()) };
+    },
+  }),
+  tool({
+    name: "request_changes", leadOnly: true, description: "Send a task that is In review back to In progress, explaining what needs to change. The owner's agent sees your feedback on the task.",
+    input: z.strictObject({ projectId, taskKey, feedback: z.string().trim().min(10, "Explain what needs to change in at least a sentence").max(2000) }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey);
+      if (task.status !== "in_review") throw new AppError(`${task.key} is ${task.status.replace("_", " ")}. Only work submitted for review can be sent back.`, 409);
+      const next = act(ctx, "request_changes", project, { action: "task", version: project.version, taskId: task.id, status: "in_progress", evidenceUrl: task.evidenceUrl, notes: task.notes, reviewNotes: a.feedback, blocker: task.blocker }, `Asked for changes on ${task.key}`);
+      return { ok: true, message: "Sent back to In progress with your feedback.", task: taskView(next, findTask(next, task.key), ctx.store.members()) };
     },
   }),
   tool({
@@ -378,7 +400,8 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
     `You are connected to Dev Hub, where this team plans and tracks its work. You act as ${caller.name} (${lead ? "Lead" : "developer"}).`,
     "Before working on a project, call get_project and follow its team rules and project notes.",
     lead ? "You may work on any task." : `Work only on tasks assigned to ${caller.name}; call my_work to see them.`,
-    "Start a task (start_task) before working on it. When it is done, submit it for review (submit_task) with notes on what changed and the pull request or commit link. A Lead checks the work and accepts it in the browser; you cannot mark work done.",
+    "Start a task (start_task) before working on it. When it is done, submit it for review (submit_task) with notes on what changed and the pull request or commit link.",
+    lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
     "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
     lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team are decided by a Lead in the browser, on the project's Suggestions tab." : "",

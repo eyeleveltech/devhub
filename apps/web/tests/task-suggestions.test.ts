@@ -46,7 +46,7 @@ test("a developer's agent suggests a task; nothing in the plan changes until a L
     refused(() => call(store, devCaller, "suggest_task", { projectId: project.id, title: "Add rate limiting to the contact form", why: "The same suggestion again, twice." }), /already waiting/, 409);
     refused(() => call(store, devCaller, "suggest_task", { projectId: project.id, title: "Something", why: "Belongs to nothing that exists.", deliverable: "No such deliverable" }), /no deliverable/, 404);
     // The decision itself is not an agent tool for anyone.
-    assert.ok(!toolsFor(devCaller.viewer).concat(toolsFor({ ...devCaller.viewer, role: "lead" })).some((t) => /accept|decide|dismiss/.test(t.name)));
+    assert.ok(!toolsFor(devCaller.viewer).concat(toolsFor({ ...devCaller.viewer, role: "lead" })).some((t) => t.name !== "accept_task" && /accept|decide|dismiss/.test(t.name)), "no agent tool decides a suggestion");
     const context = call(store, devCaller, "get_project", { projectId: project.id });
     assert.deepEqual(context.taskSuggestions.map((s: { key: string; status: string }) => [s.key, s.status]), [["SUG-1", "pending"]]);
   } finally { store.close(); }

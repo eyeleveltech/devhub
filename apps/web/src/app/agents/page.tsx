@@ -35,11 +35,11 @@ export default async function AgentsPage() {
           <li>Flag and clear blockers, link pull requests</li>
           <li>Report bugs and work the bugs assigned to you</li>
           <li>Suggest a task the plan does not cover, for a Lead to decide</li>
-          {lead ? <><li>Add a new plan as a draft, and propose changes to a plan</li><li>Assign tasks and write project notes and team rules</li></> : null}
+          {lead ? <><li>Accept work submitted for review, or send it back with feedback, when you ask it to</li><li>Add a new plan as a draft, and propose changes to a plan</li><li>Assign tasks and write project notes and team rules</li></> : null}
         </ul></div>
         <div><h2>Stays with a Lead, in the browser</h2><ul>
           <li>Approving a plan and applying a plan change</li>
-          <li>Accepting work as Done, or asking for changes</li>
+          {lead ? null : <li>Accepting work as Done, or asking for changes</li>}
           <li>Adding a suggested task to the plan, or dismissing it</li>
           <li>Verifying, closing or reopening bugs</li>
           <li>Team, accounts, calendar and backups</li>

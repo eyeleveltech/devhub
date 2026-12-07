@@ -59,19 +59,48 @@ test("a developer's agent sees only its tools and projects, and works its own ta
   } finally { store.close(); }
 });
 
-test("no agent marks work done or sends it back; those stay browser steps", () => {
+test("only a Lead's agent accepts work or sends it back, always with feedback", () => {
+  const { store, project, first, leadCaller, devCaller, logged } = setup();
+  try {
+    const devTools = toolsFor(devCaller.viewer).map((t) => t.name);
+    assert.ok(!devTools.includes("accept_task") && !devTools.includes("request_changes"), "a developer's agent does not see review tools");
+    const leadTools = toolsFor(leadCaller.viewer).map((t) => t.name);
+    assert.ok(leadTools.includes("accept_task") && leadTools.includes("request_changes"));
+    assert.ok(!leadTools.some((n) => /approve|verify|sign_?off/.test(n)), "plan approval, bug verification and sign-off stay in the browser");
+
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key });
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Checked the form and its PR." }), /Only work submitted for review/, 409);
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Ready for a check, see the PR." });
+    refused(() => call(store, devCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Accepting my own work." }), /for Leads/, 403);
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "ok" }), /at least a sentence/, 400);
+
+    const sentBack = call(store, leadCaller, "request_changes", { projectId: project.id, taskKey: first.key, feedback: "The form has no error message for a bad email." });
+    assert.equal(sentBack.task.status, "in_progress");
+    assert.match(store.activity(project.id)[0].message, /changes requested.*by Akmal via Claude/i);
+    // The developer's agent sees the Lead's feedback on its task.
+    assert.match(call(store, devCaller, "get_task", { projectId: project.id, taskKey: first.key }).leadFeedback, /no error message/);
+
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Added the error message and a test for it." });
+    const accepted = call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Checked the error message and the new test; meets the acceptance checks." });
+    assert.equal(accepted.task.status, "done");
+    assert.match(store.activity(project.id)[0].message, /accepted.*by Akmal via Claude/i);
+    assert.ok(logged.includes(`request_changes: Asked for changes on ${first.key}`) && logged.includes(`accept_task: Accepted ${first.key}`));
+
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Accepting it a second time." }), /already accepted/, 409);
+    refused(() => call(store, leadCaller, "request_changes", { projectId: project.id, taskKey: first.key, feedback: "Reopening accepted work here." }), /Only work submitted/, 409);
+    // Accepted work cannot be edited by an agent either; reopening stays in the browser.
+    refused(() => call(store, leadCaller, "update_task", { projectId: project.id, taskKey: first.key, notes: "Rewrite" }), /accepted/, 403);
+  } finally { store.close(); }
+});
+
+test("a Lead's agent cannot accept blocked work", () => {
   const { store, project, first, leadCaller, devCaller } = setup();
   try {
     call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key });
     call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Ready for a check, see the PR." });
-    refused(() => call(store, leadCaller, "start_task", { projectId: project.id, taskKey: first.key }), /only a Ready task/);
-    refused(() => call(store, leadCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Trying to resubmit" }), /Start it/);
-    const names = toolsFor(leadCaller.viewer).map((t) => t.name);
-    assert.ok(!names.some((n) => /accept|approve|verify|sign_?off|review_task/.test(n)), "no tool accepts, approves, verifies or signs off");
-    // Accepted work cannot be edited by an agent either.
-    let p = store.project(project.id);
-    p = store.act(p.id, { action: "task", version: p.version, taskId: first.id, status: "done", evidenceUrl: "", notes: "Ready for a check, see the PR.", reviewNotes: "Looks good", blocker: "" });
-    refused(() => call(store, leadCaller, "update_task", { projectId: project.id, taskKey: first.key, notes: "Rewrite" }), /accepted/, 403);
+    call(store, devCaller, "update_task", { projectId: project.id, taskKey: first.key, blocker: "Waiting for the client's SMTP details" });
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Checked the form and its PR." }), /Resolve the blocker/);
+    assert.equal(store.project(project.id).plan.milestones.flatMap((m) => m.deliverables.flatMap((d) => d.tasks)).find((t) => t.id === first.id)!.status, "in_review");
   } finally { store.close(); }
 });
 
@@ -116,6 +145,7 @@ test("a developer's agent reads the same project context, including notes and th
     assert.ok(ctx.recentHistory.length > 0 && ctx.recentHistory.length <= 30);
     assert.match(agentInstructions(devCaller), /Work only on tasks assigned to Ravi/);
     assert.match(agentInstructions(devCaller), /cannot mark work done/);
+    assert.doesNotMatch(agentInstructions(devCaller), /accept_task/);
   } finally { store.close(); }
 });
 

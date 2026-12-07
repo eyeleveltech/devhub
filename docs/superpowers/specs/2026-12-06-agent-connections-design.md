@@ -35,6 +35,7 @@ Dev Hub stays the one place where work is created, checked and tracked. Agents a
 ## Anti-goals (would be a failure even if it works)
 
 - A teammate's agent can create, reshape or approve a plan, or mark work Done.
+  (Changed 7 Dec 2026 at the owner's request: an agent connected with a **Lead's** key may accept work in review or send it back, always with written feedback. Developers' agents still only submit for review.)
 - A key that is leaked or forgotten keeps working with no way to see or stop it.
 - Agents bypass the checks the browser enforces (dependencies, evidence before review, version conflicts).
 - Agent changes look identical to human clicks, so the owner cannot tell who or what changed something.
