@@ -177,7 +177,7 @@ html[data-input=pointer] dialog[open]{transition:opacity 160ms var(--motion-ease
 .agent-steps strong{font-weight:500}
 .agent-steps p{color:var(--fg-muted);font-size:13px;margin-top:4px}
 .agent-rules{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.agent-rules ul{margin:8px 0 0;padding-left:18px;font-size:14px;line-height:1.8;color:var(--fg-secondary)}
+.agent-rules ul{margin:8px 0 0;padding-left:18px;list-style:disc;font-size:14px;line-height:1.8;color:var(--fg-secondary)}
 @media(max-width:760px){.keys-heading{flex-direction:column;align-items:start}.key-row{flex-direction:column}.key-side{justify-content:flex-start}.agent-steps,.agent-rules{grid-template-columns:1fr}}
 .tab-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--accent-soft);color:var(--fg);font-size:11px;font-variant-numeric:tabular-nums}.suggestion-row h3{font-size:15px}.suggestion-row .task-key{margin-right:6px}.suggestion-why{margin:6px 0 8px;font-size:13px}.review-row>.suggestion-actions{display:flex;flex-direction:column;gap:8px;flex:0 0 auto}.suggestion-panel-heading .button{white-space:nowrap;flex-shrink:0}
 @media(max-width:440px){.review-row>.suggestion-actions{flex-direction:row}}
@@ -429,10 +429,12 @@ kbd{font:500 11px/1.5 var(--font-ui);padding:0 5px;border-radius:4px;border:1px 
 .button.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--border))}
 .button-small,.deliverable-heading .button,.review-row .button,.project-row .button{min-height:28px;padding:0 10px;font-size:12px}
 .button:active:not(:disabled){transform:scale(.97);transition-duration:0ms,0ms,0ms,0ms}
-input:not([type=checkbox]):not([type=radio]),textarea,select{min-height:34px;padding:7px 10px;font-size:13px;border:1px solid var(--control-border);background:var(--control-bg);border-radius:var(--radius-control);transition:border-color var(--motion-feedback) ease,box-shadow var(--motion-feedback) ease}
+input:not([type=checkbox]):not([type=radio]),textarea,select{min-height:34px;padding:7px 10px;font-size:13px;border:1px solid var(--control-border);background-color:var(--control-bg);border-radius:var(--radius-control);transition:border-color var(--motion-feedback) ease,box-shadow var(--motion-feedback) ease}
 input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 input::placeholder,textarea::placeholder{color:var(--fg-muted)}
-.field{font-size:13px;gap:6px}
+select{padding-right:32px}
+.agent-rules li::marker{color:var(--fg-muted)}
+.field{font-size:13px;gap:6px;align-content:start}
 .field>small,.check-field small{font-size:12px}
 .check-field{font-size:13px}
 input[type=checkbox],input[type=radio]{accent-color:var(--accent)}

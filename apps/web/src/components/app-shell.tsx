@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LayoutDashboard, FolderKanban, ListTodo, GitPullRequest, Users, Settings2, Plus, Sun, Moon, Menu, X, GitBranch, Gauge, Bug, Bot, Search, LogOut } from "lucide-react";
 import { CommandMenu, type CommandPage } from "./command-menu";
+import { HubMark } from "./hub-mark";
 
 const navigation: CommandPage[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
@@ -18,10 +19,6 @@ const navigation: CommandPage[] = [
 ];
 const management: CommandPage[] = [{ href: "/team", label: "Team & capacity", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
 
-/** The Dev Hub mark: a hub with four spokes, drawn to sit inside the gradient tile. */
-function HubMark() {
-  return <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v5.3M12 16.2v5.3M2.5 12h5.3M16.2 12h5.3" /></svg>;
-}
 
 export function AppShell({ children, identity }: { children: ReactNode; identity?: {login: string; role: "lead" | "developer"; memberId: string | null} }) {
   const pathname = usePathname(); const [menuOpen, setMenuOpen] = useState(false); const [commandOpen, setCommandOpen] = useState(false);
@@ -34,6 +31,16 @@ export function AppShell({ children, identity }: { children: ReactNode; identity
     };
     window.addEventListener("pointerdown", pointer, { passive: true }); window.addEventListener("keydown", keyboard);
     return () => { window.removeEventListener("pointerdown", pointer); window.removeEventListener("keydown", keyboard); };
+  }, []);
+  // With no saved choice, follow the computer's light or dark setting live, not only when the page loads.
+  useEffect(() => {
+    const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => {
+      let saved: string | null = null; try { saved = localStorage.getItem("dev-hub-theme"); } catch { /* storage blocked: follow the system */ }
+      if (saved !== "light" && saved !== "dark") document.documentElement.dataset.theme = scheme.matches ? "dark" : "light";
+    };
+    scheme.addEventListener("change", follow);
+    return () => scheme.removeEventListener("change", follow);
   }, []);
   const sidebar = useRef<HTMLElement>(null); const menuButton = useRef<HTMLButtonElement>(null);
   // Mobile drawer: move focus in on open, close on Escape, and return focus to the menu button.

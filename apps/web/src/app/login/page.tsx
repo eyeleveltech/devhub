@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { FolderLock, Layers, ShieldCheck } from "lucide-react";
+import { FolderLock, ShieldCheck } from "lucide-react";
+import { HubMark } from "@/components/hub-mark";
 import { authConfigured, authenticationRequired, requireViewer } from "@/lib/access";
 import { SignInButton } from "@/components/sign-in-button";
 
@@ -27,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return <main className="signin">
     <div className="signin-column">
       <div className="signin-brand">
-        <span className="wordmark"><span className="brand-symbol"><Layers size={19} strokeWidth={1.6} /></span>Dev Hub</span>
+        <span className="wordmark"><span className="brand-symbol"><HubMark /></span>Dev Hub</span>
         <span className="signin-descriptor">Developer planning and delivery</span>
       </div>
       <section className="panel signin-card" aria-labelledby="signin-title">
