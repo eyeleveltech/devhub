@@ -6,6 +6,7 @@ import { agentInstructions, callTool, describeError, projectContext, toolsFor, t
 import { allTasks, type Project } from "../src/lib/model";
 import { exportRevisionPlan } from "../src/lib/plan-revisions";
 import example from "../src/lib/plan-example.json";
+import { previewWorkspaceRestore, restoreBusinessRecords, validateWorkspaceBackup } from "../src/lib/workspace-backup";
 
 /** An approved flexible project: Ravi owns the first task, Asha the second. */
 function setup() {
@@ -196,5 +197,64 @@ test("every tool's input becomes a JSON schema an agent can read", () => {
       assert.ok(t.description.length > 20, t.name);
     }
     refused(() => call(store, leadCaller, "no_such_tool"), /no tool called/, 404);
+  } finally { store.close(); }
+});
+
+test("get_project is a small summary by default, and list_tasks finds tasks one line each", () => {
+  const { store, project, first, second, leadCaller, devCaller } = setup();
+  try {
+    const summary = call(store, devCaller, "get_project", { projectId: project.id });
+    const full = call(store, devCaller, "get_project", { projectId: project.id, detail: "full" });
+    assert.ok(JSON.stringify(summary).length < JSON.stringify(full).length, "the summary is smaller than the full view");
+    assert.ok(summary.milestones.every((m: any) => m.deliverables.every((d: any) => !("tasks" in d) || !Array.isArray(d.tasks))), "the summary counts tasks instead of listing them");
+    assert.ok(full.milestones[0].deliverables[0].tasks.length > 0);
+    assert.match(summary.more, /list_tasks/);
+
+    const ravis = call(store, devCaller, "list_tasks", { projectId: project.id, owner: "Ravi" });
+    assert.deepEqual(ravis.tasks.map((t: { key: string }) => t.key), [first.key]);
+    assert.deepEqual(call(store, devCaller, "list_tasks", { projectId: project.id, owner: "me" }).tasks.map((t: { key: string }) => t.key), [first.key]);
+    assert.ok(!call(store, leadCaller, "list_tasks", { projectId: project.id, owner: "none" }).tasks.some((t: { key: string }) => t.key === first.key || t.key === second.key));
+    assert.deepEqual(call(store, leadCaller, "list_tasks", { projectId: project.id, search: second.title }).tasks.map((t: { key: string }) => t.key), [second.key]);
+    const limited = call(store, leadCaller, "list_tasks", { projectId: project.id, status: ["ready"], limit: 1 });
+    assert.equal(limited.shown, 1); assert.ok(limited.total >= 2);
+    refused(() => call(store, leadCaller, "list_tasks", { projectId: project.id, owner: "Nobody" }), /No team member/, 404);
+  } finally { store.close(); }
+});
+
+test("next_task picks work in progress first, then ready work, and says why", () => {
+  const { store, project, first, leadCaller, devCaller } = setup();
+  try {
+    const before = call(store, devCaller, "next_task");
+    assert.equal(before.next.key, first.key); assert.match(before.reason, /is ready/); assert.ok(before.next.acceptanceChecks.length > 0);
+    assert.ok(!("waitingForReview" in before), "only a Lead sees the review queue");
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key });
+    assert.match(call(store, devCaller, "next_task", { projectId: project.id }).reason, /already in progress/);
+    call(store, devCaller, "update_task", { projectId: project.id, taskKey: first.key, blocker: "Waiting for the client's copy" });
+    const blocked = call(store, devCaller, "next_task");
+    assert.equal(blocked.next, null); assert.deepEqual(blocked.blocked.map((t: { key: string }) => t.key), [first.key]); assert.match(blocked.reason, /blocked/);
+    call(store, devCaller, "update_task", { projectId: project.id, taskKey: first.key, blocker: "" });
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Built the contact form and its validation." });
+    assert.deepEqual(call(store, leadCaller, "next_task").waitingForReview.map((t: { key: string }) => t.key), [first.key]);
+    assert.equal(call(store, devCaller, "next_task").next, null);
+  } finally { store.close(); }
+});
+
+test("post_update adds a dated status line without touching the notes, and survives a backup restore", () => {
+  const { store, project, devCaller, logged } = setup();
+  try {
+    refused(() => call(store, devCaller, "post_update", { projectId: project.id, text: "short" }), /at least a sentence/, 400);
+    const posted = call(store, devCaller, "post_update", { projectId: project.id, text: "Contact form is built; waiting on the client's copy." });
+    assert.equal(posted.update.by, "Ravi"); assert.equal(posted.update.viaAgent, "Codex");
+    const summary = call(store, devCaller, "get_project", { projectId: project.id });
+    assert.equal(summary.latestUpdates[0].text, "Contact form is built; waiting on the client's copy.");
+    assert.equal(summary.projectNotes.version, 0, "notes are untouched");
+    assert.match(store.activity(project.id)[0].message, /^Status update · by Ravi: Contact form/);
+    assert.ok(logged.some((l) => l.startsWith("post_update:")));
+    const saved = store.exportData();
+    assert.equal(saved.projectUpdates.length, 1);
+    assert.equal(validateWorkspaceBackup(JSON.parse(JSON.stringify(saved))).projectUpdates?.length, 1);
+    store.postUpdate(project.id, "A second update after the backup was made.", { name: "Akmal", memberId: null });
+    restoreBusinessRecords(store, JSON.parse(JSON.stringify(saved)), previewWorkspaceRestore(store, saved).fingerprint);
+    assert.deepEqual(store.projectUpdates(project.id).map((u) => u.text), ["Contact form is built; waiting on the client's copy."]);
   } finally { store.close(); }
 });

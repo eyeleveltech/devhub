@@ -22,6 +22,13 @@ export const NOTES_LIMIT = 20_000;
 const EMPTY_NOTES: Notes = { text: "", version: 0, updatedAt: null, updatedBy: null };
 export const notesText = z.string().max(NOTES_LIMIT, `Keep notes under ${NOTES_LIMIT.toLocaleString("en-IN")} characters`).transform((s) => s.trim());
 
+/** A short dated status line on a project ("where we are"), kept apart from the notes so nobody rewrites them for it. */
+export type ProjectUpdate = { id: string; projectId: string; text: string; by: string; memberId: string | null; via: string | null; createdAt: string };
+export const UPDATE_LIMIT = 1000;
+/** Older updates beyond this many per project are dropped; the history keeps a line for each one posted. */
+export const UPDATES_KEPT = 200;
+export const updateText = z.string().trim().min(10, "Say where things stand in at least a sentence").max(UPDATE_LIMIT, `Keep an update under ${UPDATE_LIMIT.toLocaleString("en-IN")} characters`);
+
 type Row = { id: string; document: string; version: number; created_at: string; updated_at: string };
 export class WorkspaceStore {
   readonly db: DatabaseSync;
@@ -45,7 +52,9 @@ export class WorkspaceStore {
       CREATE INDEX IF NOT EXISTS bugs_project ON bugs(project_id, status);
       CREATE TABLE IF NOT EXISTS project_notes (project_id TEXT PRIMARY KEY REFERENCES projects(id), document TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS task_suggestions (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), number INTEGER NOT NULL UNIQUE, status TEXT NOT NULL, document TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS suggestions_project ON task_suggestions(project_id, status);`);
+      CREATE INDEX IF NOT EXISTS suggestions_project ON task_suggestions(project_id, status);
+      CREATE TABLE IF NOT EXISTS project_updates (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), created_at TEXT NOT NULL, document TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS updates_project ON project_updates(project_id, created_at);`);
     // Activity lines made through an agent key carry the key's label. Added in place; older rows stay null.
     if (!(this.db.prepare("PRAGMA table_info(activity)").all() as { name: string }[]).some((c) => c.name === "via")) this.db.exec("ALTER TABLE activity ADD COLUMN via TEXT");
     if (schemaVersion < 3) this.db.exec("PRAGMA user_version=3;");
@@ -224,6 +233,21 @@ export class WorkspaceStore {
       this.db.prepare("INSERT INTO project_notes(project_id, document) VALUES (?, ?) ON CONFLICT(project_id) DO UPDATE SET document=excluded.document").run(id, JSON.stringify(next));
       this.record(id, `Project notes updated · by ${actor}`);
       return next;
+    });
+  }
+  /** The newest status updates first. */
+  projectUpdates(id: string, limit = 10): ProjectUpdate[] {
+    return (this.db.prepare("SELECT document FROM project_updates WHERE project_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?").all(id, limit) as { document: string }[]).map((r) => JSON.parse(r.document));
+  }
+  postUpdate(id: string, text: unknown, actor: { name: string; memberId: string | null }): ProjectUpdate {
+    const value = updateText.parse(text);
+    return this.transaction(() => {
+      this.writable(id);
+      const update: ProjectUpdate = { id: randomUUID(), projectId: id, text: value, by: actor.name, memberId: actor.memberId, via: this.via, createdAt: new Date().toISOString() };
+      this.db.prepare("INSERT INTO project_updates(id, project_id, created_at, document) VALUES (?, ?, ?, ?)").run(update.id, id, update.createdAt, JSON.stringify(update));
+      this.db.prepare("DELETE FROM project_updates WHERE project_id=? AND id NOT IN (SELECT id FROM project_updates WHERE project_id=? ORDER BY created_at DESC, rowid DESC LIMIT ?)").run(id, id, UPDATES_KEPT);
+      this.record(id, `Status update · by ${actor.name}: ${value.length > 140 ? `${value.slice(0, 139)}…` : value}`);
+      return update;
     });
   }
   /** Rules every agent and person follows on every project. */
@@ -508,7 +532,7 @@ export class WorkspaceStore {
       if (project.status !== "draft") throw new AppError("Only a draft that was never approved can be deleted. Archive approved projects instead.", 409);
       const bugs = Number((this.db.prepare("SELECT COUNT(*) AS n FROM bugs WHERE project_id=?").get(id) as { n: number }).n);
       if (bugs) throw new AppError(`This draft has ${bugs === 1 ? "a bug" : `${bugs} bugs`} recorded against it. Archive it instead, so the bug history is kept.`, 409);
-      for (const table of ["task_suggestions", "project_notes", "plan_revisions", "activity"]) this.db.prepare(`DELETE FROM ${table} WHERE project_id=?`).run(id);
+      for (const table of ["task_suggestions", "project_notes", "project_updates", "plan_revisions", "activity"]) this.db.prepare(`DELETE FROM ${table} WHERE project_id=?`).run(id);
       this.db.prepare("DELETE FROM projects WHERE id=?").run(id);
       // Sign-in accounts keep a list of projects they may open; drop the deleted one.
       if (this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='auth_accounts'").get()) {
@@ -520,7 +544,7 @@ export class WorkspaceStore {
       return project;
     });
   }
-  readExport() { return { format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.allProjects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })), calendar: this.calendar(), leave: this.leave(), bugs: this.bugs(), projectNotes: (this.db.prepare("SELECT project_id, document FROM project_notes ORDER BY project_id").all() as { project_id: string; document: string }[]).map((r) => ({ projectId: r.project_id, ...JSON.parse(r.document) as Notes })), teamRules: this.teamRules(), taskSuggestions: this.suggestions().reverse() }; }
+  readExport() { return { format: "dev-hub-workspace-v1", exportedAt: new Date().toISOString(), members: this.members(), projects: this.allProjects(), activity: this.db.prepare("SELECT * FROM activity ORDER BY id").all(), revisions: this.db.prepare("SELECT * FROM plan_revisions ORDER BY created_at").all().map((row) => ({ ...row })), calendar: this.calendar(), leave: this.leave(), bugs: this.bugs(), projectNotes: (this.db.prepare("SELECT project_id, document FROM project_notes ORDER BY project_id").all() as { project_id: string; document: string }[]).map((r) => ({ projectId: r.project_id, ...JSON.parse(r.document) as Notes })), teamRules: this.teamRules(), taskSuggestions: this.suggestions().reverse(), projectUpdates: (this.db.prepare("SELECT document FROM project_updates ORDER BY created_at, rowid").all() as { document: string }[]).map((r) => JSON.parse(r.document) as ProjectUpdate) }; }
   exportData() { return this.transaction(() => this.readExport()); }
 }
 

@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { agentInstructions, callTool, describeError, TOOL_NAMES, toolsFor, type AgentCaller } from "./agent-tools";
+import { getPrompt, promptList } from "./agent-prompts";
 import type { WorkspaceStore } from "./store";
 
 /**
  * A small, stateless Model Context Protocol server over streamable HTTP: each POST carries JSON-RPC
- * messages and gets a JSON reply. Dev Hub only offers tools, so this covers initialize, ping, tools/list
- * and tools/call; notifications are accepted and ignored. Authentication happens in the route.
+ * messages and gets a JSON reply. Dev Hub offers tools and prompts (the daily loop as slash commands), so this
+ * covers initialize, ping, tools/list, tools/call, prompts/list and prompts/get; notifications are accepted and
+ * ignored. Authentication happens in the route.
  */
 export const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const SERVER_INFO = { name: "dev-hub", title: "Dev Hub", version: "1.0.0" };
@@ -35,7 +37,7 @@ function handleOne(raw: unknown, ctx: { store: WorkspaceStore; caller: AgentCall
     case "initialize": {
       const asked = typeof params?.protocolVersion === "string" ? params.protocolVersion : "";
       const protocolVersion = (SUPPORTED_VERSIONS as readonly string[]).includes(asked) ? asked : SUPPORTED_VERSIONS[0];
-      return { jsonrpc: "2.0", id, result: { protocolVersion, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: agentInstructions(ctx.caller) } };
+      return { jsonrpc: "2.0", id, result: { protocolVersion, capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: agentInstructions(ctx.caller) } };
     }
     case "ping": return { jsonrpc: "2.0", id, result: {} };
     case "tools/list": return { jsonrpc: "2.0", id, result: { tools: toolsFor(ctx.caller.viewer) } };
@@ -48,6 +50,15 @@ function handleOne(raw: unknown, ctx: { store: WorkspaceStore; caller: AgentCall
         const { message: text, status } = describeError(failure);
         if (status >= 500) console.error("Dev Hub agent tool failed:", call.data.name, failure instanceof Error ? failure.name : "Unknown error");
         return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text }], isError: true } };
+      }
+    }
+    case "prompts/list": return { jsonrpc: "2.0", id, result: { prompts: promptList() } };
+    case "prompts/get": {
+      try { return { jsonrpc: "2.0", id, result: getPrompt(ctx.store, ctx.caller, params) }; }
+      catch (failure) {
+        const { message: text, status } = describeError(failure);
+        if (status >= 500) console.error("Dev Hub agent prompt failed:", failure instanceof Error ? failure.name : "Unknown error");
+        return error(id, status >= 500 ? -32603 : -32602, text);
       }
     }
     default: return error(id, -32601, `Method not found: ${method}`);

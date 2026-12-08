@@ -2,11 +2,11 @@ import { z } from "zod";
 import { assertProjectAction, assertReadProject, canReadProject, type Viewer } from "./accounts";
 import { bugActor, visibleBugs } from "./bug-access";
 import { ACTIVE_STATES, bugEditChanges, bugInput, compareBugs, isClosed, type Bug, type BugActor } from "./bugs";
-import { allTasks, isOverdue, projectAction, skills, today, type Member, type Project, type ProjectAction, type Task } from "./model";
+import { allTasks, isOverdue, projectAction, skills, states, today, waitingOn, type Member, type Project, type ProjectAction, type Task } from "./model";
 import { completePlanKit } from "./plan-format";
 import { exportRevisionPlan } from "./plan-revisions";
 import { validatePlanDocument } from "./plan-import";
-import type { WorkspaceStore } from "./store";
+import type { ProjectUpdate, WorkspaceStore } from "./store";
 import { repoInstructions } from "./repo-instructions";
 import type { TaskSuggestion } from "./task-suggestions";
 import { AppError } from "./workflow";
@@ -100,15 +100,106 @@ function taskView(project: Project, task: Task, members: Member[]) {
 const suggestionView = (s: TaskSuggestion) => ({ key: s.key, title: s.title, status: s.status, suggestedBy: s.suggestedBy, decision: s.decisionNote || undefined, taskKey: s.taskKey ?? undefined });
 const bugView = (b: Bug, members: Member[]) => ({ key: b.key, title: b.title, severity: b.severity, status: b.status, environment: b.environment, assignee: memberName(members, b.assigneeId), reportedBy: b.reportedBy, projectId: b.projectId });
 
+const updateView = (u: ProjectUpdate) => ({ at: u.createdAt, by: u.by, text: u.text, viaAgent: u.via ?? undefined });
+
+/** One line per task, for lists: enough to choose, with get_task for the rest. */
+function taskLine(project: Project, task: Task, members: Member[]) {
+  const deliverable = project.plan.milestones.flatMap((m) => m.deliverables).find((d) => d.tasks.some((t) => t.id === task.id));
+  const waiting = waitingOn(project.plan, task);
+  return {
+    key: task.key, title: task.title, status: task.status, owner: memberName(members, task.ownerId), deliverable: deliverable?.title,
+    dueDate: task.dueDate ?? undefined, overdue: isOverdue(task) || undefined, blocker: task.blocker || undefined,
+    waitingOn: waiting.length ? waiting.map((t) => `${t.key} (${t.status.replace("_", " ")})`) : undefined,
+  };
+}
+
+/** The project header every view shares. */
+function projectHeader(project: Project, caller: AgentCaller) {
+  return { id: project.id, title: project.title, status: project.status, kind: project.kind, brief: project.brief, startDate: project.startDate || null, targetDate: project.targetDate || null, forecastDate: project.plan.forecastDate, tracking: project.trackingMode ?? "scheduled", link: link(caller, `/projects/${project.id}`) };
+}
+
+/**
+ * What an agent needs before working on a project, small enough for any client: rules, notes, latest status,
+ * progress per deliverable and the work that needs attention. list_tasks and get_task give the rest.
+ */
+export function projectSummary(store: WorkspaceStore, caller: AgentCaller, id: string) {
+  const ctx = { store, caller }; const project = readable(ctx, id); const members = store.members();
+  const notes = store.projectNotes(id); const rules = store.teamRules();
+  const tasks = allTasks(project.plan);
+  const line = (t: Task) => taskLine(project, t, members);
+  const pick = (filter: (t: Task) => boolean) => { const found = tasks.filter(filter); return { count: found.length, tasks: found.slice(0, 15).map(line) }; };
+  const count = (list: Task[]) => Object.fromEntries(["ready", "in_progress", "in_review", "done"].map((s) => [s, list.filter((t) => t.status === s).length]).filter(([, n]) => n));
+  return {
+    project: projectHeader(project, caller),
+    teamRules: rules.text || "(none yet)",
+    projectNotes: { text: notes.text || "(none yet)", version: notes.version },
+    latestUpdates: store.projectUpdates(id, 3).map(updateView),
+    openAssumptions: project.plan.assumptions.filter((a) => !a.resolved).map((a) => a.text),
+    team: members.map((m) => ({ id: m.id, name: m.name, role: m.role })),
+    progress: { tasks: tasks.length, done: tasks.filter((t) => t.status === "done").length, inReview: tasks.filter((t) => t.status === "in_review").length, inProgress: tasks.filter((t) => t.status === "in_progress").length },
+    milestones: project.plan.milestones.map((m) => ({ title: m.title, signedOff: Boolean(m.signedOffAt), deliverables: m.deliverables.map((d) => ({ title: d.title, accepted: Boolean(d.acceptedAt), tasks: count(d.tasks) })) })),
+    attention: {
+      blocked: pick((t) => Boolean(t.blocker) && t.status !== "done"),
+      overdue: pick((t) => isOverdue(t)),
+      inReview: pick((t) => t.status === "in_review"),
+      inProgress: pick((t) => t.status === "in_progress"),
+    },
+    openBugs: store.bugs().filter((b) => b.projectId === id && !isClosed(b.status)).sort(compareBugs).slice(0, 15).map((b) => bugView(b, members)),
+    taskSuggestions: store.suggestions(id).filter((s, i) => s.status === "pending" || i < 5).map(suggestionView),
+    recentHistory: store.activity(id, 10).map((a) => ({ at: a.createdAt, message: a.message, viaAgent: a.via ?? undefined })),
+    more: "This is a summary. list_tasks filters tasks, get_task reads one with its acceptance checks, next_task picks what to do next, and get_project with detail \"full\" returns every task.",
+  };
+}
+
+type Candidate = { project: Project; task: Task; index: number };
+/**
+ * The task this person should do next, and why. Work already in progress comes first, then their ready tasks whose
+ * dependencies are done and that nobody flagged as blocked: overdue first, then by due date, then plan order. A Lead
+ * with nothing assigned is offered unowned ready work. Also says what is waiting and, for a Lead, what needs review.
+ */
+export function nextTask(store: WorkspaceStore, caller: AgentCaller, projectId?: string) {
+  const members = store.members(); const me = caller.viewer.memberId; const lead = caller.viewer.role === "lead";
+  const projects = projectId ? [readable({ store, caller }, projectId)] : store.projects().filter((p) => canReadProject(caller.viewer, p));
+  const all: Candidate[] = projects.filter((p) => p.status === "active").flatMap((project) => allTasks(project.plan).map((task, index) => ({ project, task, index })));
+  const mine = (c: Candidate) => Boolean(me) && (c.task.ownerId === me || Boolean(c.task.helperIds?.includes(me!)));
+  const startable = (c: Candidate) => c.task.status === "ready" && !c.task.blocker && !waitingOn(c.project.plan, c.task).length;
+  const order = (a: Candidate, b: Candidate) => Number(isOverdue(b.task)) - Number(isOverdue(a.task)) || (a.task.dueDate ?? "9999").localeCompare(b.task.dueDate ?? "9999") || a.project.title.localeCompare(b.project.title) || a.index - b.index;
+  const view = (c: Candidate) => {
+    const deliverable = c.project.plan.milestones.flatMap((m) => m.deliverables).find((d) => d.tasks.some((t) => t.id === c.task.id))!;
+    return { projectId: c.project.id, project: c.project.title, deliverable: deliverable.title, acceptanceChecks: deliverable.checks.map((ch) => ch.text), ...taskView(c.project, c.task, members) };
+  };
+  const due = (t: Task) => isOverdue(t) ? `it is overdue (due ${t.dueDate})` : t.dueDate ? `it is due ${t.dueDate}` : "it is next in the plan";
+  const context = {
+    waiting: all.filter((c) => mine(c) && c.task.status === "ready" && waitingOn(c.project.plan, c.task).length).sort(order).slice(0, 10).map((c) => taskLine(c.project, c.task, members)),
+    blocked: all.filter((c) => mine(c) && c.task.blocker && c.task.status !== "done").sort(order).slice(0, 10).map((c) => taskLine(c.project, c.task, members)),
+    ...(lead ? { waitingForReview: all.filter((c) => c.task.status === "in_review").sort(order).slice(0, 10).map((c) => ({ projectId: c.project.id, ...taskLine(c.project, c.task, members) })) } : {}),
+  };
+  const going = all.filter((c) => mine(c) && c.task.status === "in_progress" && !c.task.blocker).sort(order)[0];
+  if (going) return { next: view(going), reason: `${going.task.key} is already in progress, so finish it and submit it for review before starting anything new.`, ...context };
+  const ready = all.filter((c) => mine(c) && startable(c)).sort(order)[0];
+  if (ready) return { next: view(ready), reason: `${ready.task.key} is ready: its dependencies are done, nothing blocks it, and ${due(ready.task)}. Call start_task before working on it.`, ...context };
+  if (lead) {
+    const unowned = all.filter((c) => !c.task.ownerId && startable(c)).sort(order)[0];
+    if (unowned) return { next: view(unowned), reason: `Nothing ready is assigned to ${caller.name}. ${unowned.task.key} has no owner and is ready, and a Lead may take it. Call start_task before working on it.`, ...context };
+    const other = all.filter((c) => startable(c)).sort(order)[0];
+    if (other) return { next: view(other), reason: `Nothing ready is assigned to ${caller.name} and nothing is unowned. ${other.task.key} is ready and belongs to ${memberName(members, other.task.ownerId)}; a Lead may work on any task, but check with them before taking it.`, ...context };
+  }
+  const why = context.waiting.length ? `Your remaining tasks wait on others: ${context.waiting.slice(0, 3).map((t) => `${t.key} waits on ${t.waitingOn!.join(", ")}`).join("; ")}.`
+    : context.blocked.length ? `Your remaining tasks are blocked: ${context.blocked.slice(0, 3).map((t) => `${t.key} (${t.blocker})`).join("; ")}.`
+    : me ? `${caller.name} has no unfinished task ready to start${projectId ? " in this project" : ""}.` : "This key is not linked to a team member, so nothing is assigned to it.";
+  return { next: null, reason: why, ...context };
+}
+
 /** Everything an agent should know before touching a project, as the browser shows it to this person. */
 export function projectContext(store: WorkspaceStore, caller: AgentCaller, id: string) {
   const ctx = { store, caller }; const project = readable(ctx, id); const members = store.members();
   const notes = store.projectNotes(id); const rules = store.teamRules();
   const tasks = allTasks(project.plan);
   return {
-    project: { id: project.id, title: project.title, status: project.status, kind: project.kind, brief: project.brief, startDate: project.startDate || null, targetDate: project.targetDate || null, forecastDate: project.plan.forecastDate, tracking: project.trackingMode ?? "scheduled", link: link(caller, `/projects/${project.id}`) },
+    project: projectHeader(project, caller),
     teamRules: rules.text || "(none yet)",
     projectNotes: { text: notes.text || "(none yet)", version: notes.version },
+    latestUpdates: store.projectUpdates(id, 3).map(updateView),
     summary: project.plan.summary,
     openAssumptions: project.plan.assumptions.filter((a) => !a.resolved).map((a) => a.text),
     team: members.map((m) => ({ id: m.id, name: m.name, role: m.role })),
@@ -126,7 +217,7 @@ export function projectContext(store: WorkspaceStore, caller: AgentCaller, id: s
 const TOOLS: Tool[] = [
   tool({
     name: "whoami", description: "Call this first in every session. Who this key acts as, their role, and the working rules to follow in Dev Hub.", input: z.strictObject({}),
-    run: ({ caller }) => ({ name: caller.name, role: caller.viewer.role, key: caller.keyLabel, workingRules: agentInstructions(caller), next: "Call get_project for the project you are working on and follow its team rules and project notes." }),
+    run: ({ caller }) => ({ name: caller.name, role: caller.viewer.role, key: caller.keyLabel, workingRules: agentInstructions(caller), next: "Call get_project for the project you are working on and follow its team rules and project notes, then next_task to see what to do." }),
   }),
   tool({
     name: "list_projects", description: "Projects this person can open, with how much work is open.", input: z.strictObject({}),
@@ -136,8 +227,44 @@ const TOOLS: Tool[] = [
     }),
   }),
   tool({
-    name: "get_project", description: "Read a project before working on it: team rules, project notes, plan, every task, open bugs and recent history. Follow the team rules and project notes.",
-    input: z.strictObject({ projectId }), run: ({ store, caller }, a) => projectContext(store, caller, a.projectId),
+    name: "get_project", description: "Read a project before working on it: team rules, project notes, the latest status updates, progress, work that needs attention, open bugs and recent history. Follow the team rules and project notes. Returns a summary; pass detail \"full\" for every task in full.",
+    input: z.strictObject({ projectId, detail: z.enum(["summary", "full"]).default("summary").describe("summary (default) keeps the answer small; full lists every task.") }),
+    run: ({ store, caller }, a) => a.detail === "full" ? projectContext(store, caller, a.projectId) : projectSummary(store, caller, a.projectId),
+  }),
+  tool({
+    name: "list_tasks", description: "Find tasks in a project, one line each. Filter by status, owner, milestone or deliverable, or search the title. Use get_task for one task in full.",
+    input: z.strictObject({
+      projectId, status: z.array(z.enum(states)).min(1).max(4).optional().describe("Only these statuses: ready, in_progress, in_review, done."),
+      owner: z.string().trim().min(1).max(120).optional().describe("A team member's name, \"me\", or \"none\" for unowned tasks."),
+      milestone: z.string().trim().min(1).max(160).optional().describe("Part of a milestone title."),
+      deliverable: z.string().trim().min(1).max(160).optional().describe("Part of a deliverable title."),
+      search: z.string().trim().min(1).max(160).optional().describe("Words in the task key, title or description."),
+      blockedOnly: z.boolean().optional().describe("Only tasks with a blocker recorded."),
+      limit: z.number().int().min(1).max(200).default(50),
+    }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId); const members = ctx.store.members();
+      const has = (text: string, part?: string) => !part || text.toLowerCase().includes(part.toLowerCase());
+      const owner = a.owner === undefined ? undefined : a.owner.toLowerCase() === "none" ? null : a.owner.toLowerCase() === "me" ? (ctx.caller.viewer.memberId ?? "") : findMember(members, a.owner).id;
+      const owned = (t: Task) => owner === undefined || (owner === null ? !t.ownerId : t.ownerId === owner || Boolean(t.helperIds?.includes(owner)));
+      const found = project.plan.milestones.filter((m) => has(m.title, a.milestone)).flatMap((m) => m.deliverables.filter((d) => has(d.title, a.deliverable)).flatMap((d) => d.tasks))
+        .filter((t) => (!a.status || a.status.includes(t.status)) && owned(t) && (!a.blockedOnly || (Boolean(t.blocker) && t.status !== "done")) && has(`${t.key} ${t.title} ${t.description}`, a.search));
+      return { projectId: project.id, project: project.title, total: found.length, shown: Math.min(found.length, a.limit), tasks: found.slice(0, a.limit).map((t) => taskLine(project, t, members)) };
+    },
+  }),
+  tool({
+    name: "next_task", description: "The task this person should do next, with the reason it was picked and its acceptance checks: work already in progress first, then ready tasks whose dependencies are done, overdue and earliest due first. Also lists what is waiting or blocked, and for a Lead what waits for review. It only reads; call start_task to begin.",
+    input: z.strictObject({ projectId: projectId.optional().describe("Only this project. Leave out to look across every project.") }),
+    run: ({ store, caller }, a) => nextTask(store, caller, a.projectId),
+  }),
+  tool({
+    name: "post_update", description: "Post a short dated status update on a project: where things stand, what was finished, what is next. Use it instead of rewriting the project notes, which hold rules and decisions. The project page and get_project show the latest updates.",
+    input: z.strictObject({ projectId, text: z.string().trim().min(10, "Say where things stand in at least a sentence").max(1000).describe("One short paragraph, such as: Finished the light theme pass (DEV-052). Next: the accessibility pass.") }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId);
+      const update = change(ctx, "post_update", () => `Posted a status update on "${project.title}"`, () => ctx.store.postUpdate(project.id, a.text, { name: ctx.caller.name, memberId: ctx.caller.viewer.memberId ?? null }));
+      return { ok: true, update: updateView(update), link: link(ctx.caller, `/projects/${project.id}?tab=notes`) };
+    },
   }),
   tool({
     name: "my_work", description: "Tasks and bugs assigned to this person that are not finished, most urgent first.", input: z.strictObject({}),
@@ -398,11 +525,11 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
   const lead = caller.viewer.role === "lead";
   return [
     `You are connected to Dev Hub, where this team plans and tracks its work. You act as ${caller.name} (${lead ? "Lead" : "developer"}).`,
-    "Before working on a project, call get_project and follow its team rules and project notes.",
+    "Before working on a project, call get_project and follow its team rules and project notes. Call next_task to see what to do next, and list_tasks or get_task for detail.",
     lead ? "You may work on any task." : `Work only on tasks assigned to ${caller.name}; call my_work to see them.`,
     "Start a task (start_task) before working on it. When it is done, submit it for review (submit_task) with notes on what changed and the pull request or commit link.",
     lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
-    "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug.",
+    "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug. To say where a project stands, post a short status update (post_update) instead of rewriting the project notes.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
     lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team are decided by a Lead in the browser, on the project's Suggestions tab." : "",
     "Dev Hub explains every refusal in plain words: tell the person what it said rather than trying other ways around it.",

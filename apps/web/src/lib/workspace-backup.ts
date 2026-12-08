@@ -7,7 +7,7 @@ import { contentSchema, isoDate, platformSchema, teamInput, states, skills, code
 import { validateGraph } from "./planning";
 import { validatePlanDocument } from "./plan-import";
 import { AppError, repositoryUrl } from "./workflow";
-import { NOTES_LIMIT, type Notes, type WorkspaceStore } from "./store";
+import { NOTES_LIMIT, UPDATE_LIMIT, type Notes, type ProjectUpdate, type WorkspaceStore } from "./store";
 import { calendarInput, leaveInput } from "./calendar";
 import { bugInput, bugStates, MAX_BUGS, type Bug } from "./bugs";
 import { MAX_SUGGESTIONS, type TaskSuggestion } from "./task-suggestions";
@@ -28,7 +28,8 @@ const leaveRecord=z.strictObject({id:uuid,memberId:uuid,startDate:isoDate,endDat
 const bugRecord=bugInput.extend({id:uuid,number:z.number().int().positive(),key:z.string().regex(/^BUG-\d+$/),status:z.enum(bugStates),reportedBy:z.string().max(120),reportedByMemberId:uuid.nullable(),fixNotes:z.string().max(2000),reviewNotes:z.string().max(2000),history:z.array(z.strictObject({at:stamp,by:z.string().max(120),message:z.string().max(3000)})).max(100),createdAt:stamp,updatedAt:stamp,fixedAt:nullableStamp,closedAt:nullableStamp,version:z.number().int().positive()});
 const notesRecord=z.strictObject({text:z.string().max(NOTES_LIMIT),version:z.number().int().nonnegative(),updatedAt:nullableStamp,updatedBy:z.string().max(200).nullable()});
 const suggestionRecord=z.strictObject({id:uuid,projectId:uuid,number:z.number().int().positive(),key:z.string().regex(/^SUG-\d+$/),title:z.string().min(3).max(160),why:z.string().min(1).max(1800),deliverableId:z.string().max(80).nullable(),relatedTaskId:z.string().max(80).nullable(),skill:z.enum(skills).nullable(),lowHours:z.number().min(0.5).max(240).nullable(),highHours:z.number().min(0.5).max(240).nullable(),suggestedBy:z.string().max(200),suggestedByMemberId:uuid.nullable(),via:z.string().max(200).nullable(),status:z.enum(["pending","accepted","dismissed"]),createdAt:stamp,decidedAt:nullableStamp,decidedBy:z.string().max(200).nullable(),decisionNote:z.string().max(600),taskKey:z.string().max(40).nullable()});
-const schema=z.strictObject({format:z.literal("dev-hub-workspace-v1"),exportedAt:stamp,members:z.array(teamInput.extend({id:uuid})).max(200),projects:z.array(project).max(200),activity:z.array(z.strictObject({id:z.number().int().positive(),project_id:uuid,message:z.string().max(3000),created_at:stamp,via:z.string().max(200).nullable().optional()})).max(100000),revisions:z.array(revision).max(10000).default([]),calendar:calendarInput.optional(),leave:z.array(leaveRecord).max(5000).optional(),bugs:z.array(bugRecord).max(MAX_BUGS).optional(),projectNotes:z.array(notesRecord.extend({projectId:uuid})).max(200).optional(),teamRules:notesRecord.optional(),taskSuggestions:z.array(suggestionRecord).max(MAX_SUGGESTIONS).optional()});
+const updateRecord=z.strictObject({id:uuid,projectId:uuid,text:z.string().min(1).max(UPDATE_LIMIT),by:z.string().max(200),memberId:uuid.nullable(),via:z.string().max(200).nullable(),createdAt:stamp});
+const schema=z.strictObject({format:z.literal("dev-hub-workspace-v1"),exportedAt:stamp,members:z.array(teamInput.extend({id:uuid})).max(200),projects:z.array(project).max(200),activity:z.array(z.strictObject({id:z.number().int().positive(),project_id:uuid,message:z.string().max(3000),created_at:stamp,via:z.string().max(200).nullable().optional()})).max(100000),revisions:z.array(revision).max(10000).default([]),calendar:calendarInput.optional(),leave:z.array(leaveRecord).max(5000).optional(),bugs:z.array(bugRecord).max(MAX_BUGS).optional(),projectNotes:z.array(notesRecord.extend({projectId:uuid})).max(200).optional(),teamRules:notesRecord.optional(),taskSuggestions:z.array(suggestionRecord).max(MAX_SUGGESTIONS).optional(),projectUpdates:z.array(updateRecord).max(50000).optional()});
 export type WorkspaceBackup=z.infer<typeof schema>;
 export const WORKSPACE_RESTORE_LIMIT=10_000_000;
 function unique(values:(string|number)[],label:string){if(new Set(values).size!==values.length)throw new AppError(`Duplicate ${label} in backup`);}
@@ -55,6 +56,8 @@ export function validateWorkspaceBackup(value:unknown):WorkspaceBackup {
   if((parsed.projectNotes??[]).some(n=>!projects.has(n.projectId)))throw new AppError("Backup project notes refer to an unknown project");
   const suggestions=parsed.taskSuggestions??[];unique(suggestions.map(s=>s.id),"task suggestion");unique(suggestions.map(s=>s.number),"task suggestion number");
   for(const s of suggestions){if(!projects.has(s.projectId))throw new AppError("Backup task suggestion refers to an unknown project");if(s.key!==`SUG-${s.number}`)throw new AppError("Backup task suggestion has a mismatched key");}
+  const updates=parsed.projectUpdates??[];unique(updates.map(u=>u.id),"status update");
+  if(updates.some(u=>!projects.has(u.projectId)))throw new AppError("Backup status update refers to an unknown project");
   return parsed;
 }
 export function workspaceFingerprint(value:ReturnType<WorkspaceStore["exportData"]>){const {exportedAt,...business}=value;return createHash("sha256").update(JSON.stringify(business)).digest("hex");}
@@ -78,7 +81,9 @@ export function restoreBusinessRecords(store:WorkspaceStore,value:unknown,finger
     const keptNotes=data.projectNotes??current.projectNotes.filter(n=>data.projects.some(p=>p.id===n.projectId));
     // Older backups have no task suggestions: keep those of projects that remain.
     const keptSuggestions:TaskSuggestion[]=data.taskSuggestions??current.taskSuggestions.filter(s=>data.projects.some(p=>p.id===s.projectId));
-    store.db.exec("DELETE FROM task_suggestions; DELETE FROM project_notes; DELETE FROM bugs; DELETE FROM plan_revisions; DELETE FROM activity; DELETE FROM projects; DELETE FROM team;");
+    // Older backups have no status updates: keep those of projects that remain.
+    const keptUpdates:ProjectUpdate[]=data.projectUpdates??current.projectUpdates.filter(u=>data.projects.some(p=>p.id===u.projectId));
+    store.db.exec("DELETE FROM project_updates; DELETE FROM task_suggestions; DELETE FROM project_notes; DELETE FROM bugs; DELETE FROM plan_revisions; DELETE FROM activity; DELETE FROM projects; DELETE FROM team;");
     for(const m of data.members)store.db.prepare("INSERT INTO team(id,document) VALUES (?,?)").run(m.id,JSON.stringify(m));
     for(const p of data.projects)store.db.prepare("INSERT INTO projects(id,document,version,created_at,updated_at) VALUES (?,?,?,?,?)").run(p.id,JSON.stringify(p),p.version,p.createdAt,p.updatedAt);
     for(const a of data.activity)store.db.prepare("INSERT INTO activity(id,project_id,message,created_at,via) VALUES (?,?,?,?,?)").run(a.id,a.project_id,a.message,a.created_at,a.via??null);
@@ -90,6 +95,7 @@ export function restoreBusinessRecords(store:WorkspaceStore,value:unknown,finger
     for(const b of data.bugs??keptBugs.map(b=>{const p=data.projects.find(x=>x.id===b.projectId)!;const task=b.taskId&&p.plan.milestones.some(m=>m.deliverables.some(d=>d.tasks.some(t=>t.id===b.taskId)));return {...b,assigneeId:b.assigneeId&&memberIds.has(b.assigneeId)?b.assigneeId:null,taskId:task?b.taskId:null};}))store.db.prepare("INSERT INTO bugs(id,project_id,number,status,document) VALUES (?,?,?,?,?)").run(b.id,b.projectId,b.number,b.status,JSON.stringify(b));
     for(const n of keptNotes){const {projectId,...notes}=n;store.db.prepare("INSERT INTO project_notes(project_id,document) VALUES (?,?)").run(projectId,JSON.stringify(notes satisfies Notes));}
     for(const s of keptSuggestions)store.db.prepare("INSERT INTO task_suggestions(id,project_id,number,status,document) VALUES (?,?,?,?,?)").run(s.id,s.projectId,s.number,s.status,JSON.stringify(s));
+    for(const u of keptUpdates)store.db.prepare("INSERT INTO project_updates(id,project_id,created_at,document) VALUES (?,?,?,?)").run(u.id,u.projectId,u.createdAt,JSON.stringify(u));
     if(data.teamRules)store.db.prepare("INSERT INTO workspace_settings(key,document) VALUES ('teamRules',?) ON CONFLICT(key) DO UPDATE SET document=excluded.document").run(JSON.stringify(data.teamRules));
     for(const r of data.revisions)store.db.prepare("INSERT INTO plan_revisions(id,project_id,status,base_fingerprint,document,file_name,created_at,applied_at,previous_document,previous_plan,previous_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(r.id,r.project_id,r.status,r.base_fingerprint,r.document,r.file_name,r.created_at,r.applied_at,r.previous_document,r.previous_plan,r.previous_version);
     // Avoid stale pre-restore clients writing to a restored version with the same number.
