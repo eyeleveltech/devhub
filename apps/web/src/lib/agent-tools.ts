@@ -79,6 +79,15 @@ function change<T>(ctx: Context, tool: string, summary: (result: T) => string, w
   ctx.caller.log?.(tool, summary(result));
   return result;
 }
+function suggestionDetail(project: Project, s: TaskSuggestion) {
+  const deliverable = project.plan.milestones.flatMap((m) => m.deliverables).find((d) => d.id === s.deliverableId);
+  return {
+    key: s.key, title: s.title, why: s.why, status: s.status, suggestedBy: s.suggestedBy, viaAgent: s.via ?? undefined, createdAt: s.createdAt,
+    deliverable: deliverable?.title, relatedTask: s.relatedTaskId ? allTasks(project.plan).find((t) => t.id === s.relatedTaskId)?.key : undefined,
+    skill: s.skill ?? undefined, estimateHours: s.lowHours != null && s.highHours != null ? [s.lowHours, s.highHours] : undefined,
+    decision: s.status === "pending" ? undefined : { by: s.decidedBy, at: s.decidedAt, note: s.decisionNote || undefined, taskKey: s.taskKey ?? undefined },
+  };
+}
 /** Why a task counts as this person's own work, or null. An agent never accepts its own person's work. */
 function ownWork(project: Project, task: Task, memberId: string | null | undefined): string | null {
   if (!memberId) return null;
@@ -358,7 +367,7 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
-    name: "suggest_task", description: "Suggest work the plan does not cover, such as a missing step you found while working. Do not do that work unasked: the Lead decides in the browser whether it becomes a task.",
+    name: "suggest_task", description: "Suggest work the plan does not cover, such as a missing step you found while working. Do not do that work unasked: a Lead decides whether it becomes a task.",
     input: z.strictObject({
       projectId, title: z.string().trim().min(3).max(160), why: z.string().trim().min(10).max(1800).describe("What the work is and why it is needed."),
       deliverable: z.string().trim().max(160).optional().describe("The deliverable it belongs to, by title from get_project."),
@@ -376,7 +385,51 @@ const TOOLS: Tool[] = [
       }
       const relatedTaskId = a.relatedTaskKey ? findTask(project, a.relatedTaskKey).id : null;
       const suggestion = change(ctx, "suggest_task", (s: TaskSuggestion) => `Suggested ${s.key}: ${s.title}`, () => ctx.store.suggestTask(project.id, { title: a.title, why: a.why, deliverableId, relatedTaskId, skill: a.skill ?? null, lowHours: a.estimateHours?.[0] ?? null, highHours: a.estimateHours?.[1] ?? null }, { name: ctx.caller.name, memberId: ctx.caller.viewer.memberId ?? null }));
-      return { ok: true, key: suggestion.key, message: "Suggested. The Lead decides on the project's Suggestions tab whether it becomes a task. Carry on with your assigned work.", link: link(ctx.caller, `/projects/${project.id}?tab=suggestions`) };
+      return { ok: true, key: suggestion.key, message: "Suggested. A Lead decides whether it becomes a task. Carry on with your assigned work.", link: link(ctx.caller, `/projects/${project.id}?tab=suggestions`) };
+    },
+  }),
+  tool({
+    name: "list_suggestions", description: "Task suggestions on a project, with why they were made and their proposed deliverable and estimate, newest first. Shows pending ones unless you ask for another status.",
+    input: z.strictObject({ projectId, status: z.enum(["pending", "accepted", "dismissed", "all"]).default("pending") }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId);
+      const items = ctx.store.suggestions(project.id).filter((s) => a.status === "all" || s.status === a.status);
+      return { projectId: project.id, suggestions: items.slice(0, 50).map((s) => suggestionDetail(project, s)), link: link(ctx.caller, `/projects/${project.id}?tab=suggestions`) };
+    },
+  }),
+  tool({
+    name: "decide_suggestion", leadOnly: true,
+    description: "Accept a pending task suggestion into the plan, or dismiss it with a reason. Do this only when the Lead asks, after reading it (list_suggestions). Accepting adds the task at once to a draft plan; on an approved plan it becomes a plan change the Lead applies on the Revisions tab. Anything you leave out on accept comes from the suggestion.",
+    input: z.strictObject({
+      projectId, suggestion: z.string().trim().regex(/^SUG-\d+$/i, "Use the suggestion's key, such as SUG-3").describe("The suggestion's key, such as SUG-3."),
+      decision: z.enum(["accept", "dismiss"]),
+      note: z.string().trim().max(500).optional().describe("When dismissing: why, in a sentence. The person who suggested it sees this."),
+      deliverable: z.string().trim().max(160).optional().describe("When accepting: the deliverable the task joins, by title from get_project."),
+      title: z.string().trim().min(3).max(160).optional(), description: z.string().trim().min(5).max(1800).optional(),
+      skill: z.enum(skills).optional(), estimateHours: z.tuple([z.number().min(0.5).max(160), z.number().min(0.5).max(240)]).optional().describe("Low and high estimate in hours."),
+    }),
+    run: (ctx, a) => {
+      ctx.caller.limit?.("agentPlan");
+      const project = readable(ctx, a.projectId);
+      const current = ctx.store.suggestions(project.id).find((s) => s.key.toLowerCase() === a.suggestion.toLowerCase());
+      if (!current) throw new AppError(`${project.title} has no suggestion ${a.suggestion.toUpperCase()}. Use list_suggestions to see them.`, 404);
+      let body: Record<string, unknown>;
+      if (a.decision === "dismiss") {
+        if (!a.note || a.note.length < 10) throw new AppError("Say why it is not being added, in at least a sentence. The person who suggested it sees this.");
+        body = { decision: "dismiss", note: a.note };
+      } else {
+        const deliverables = project.plan.milestones.flatMap((m) => m.deliverables);
+        const deliverable = a.deliverable ? deliverables.filter((d) => d.title.toLowerCase() === a.deliverable!.toLowerCase()) : deliverables.filter((d) => d.id === current.deliverableId);
+        if (deliverable.length !== 1) throw new AppError(a.deliverable ? `There is no deliverable called "${a.deliverable}" in ${project.title}. Use a title from get_project.` : `${current.key} does not name a deliverable. Choose one by title from get_project.`, 404);
+        const skill = a.skill ?? current.skill; const [lowHours, highHours] = a.estimateHours ?? [current.lowHours, current.highHours];
+        if (!skill) throw new AppError(`${current.key} has no skill. Choose one: ${skills.join(", ")}.`);
+        if (lowHours == null || highHours == null) throw new AppError(`${current.key} has no estimate. Give estimateHours as [low, high].`);
+        body = { decision: "accept", version: project.version, deliverableId: deliverable[0].id, title: a.title ?? current.title, description: a.description ?? current.why.slice(0, 1800), skill, lowHours, highHours };
+      }
+      const result = change(ctx, "decide_suggestion", (r: { suggestion: TaskSuggestion }) => r.suggestion.status === "dismissed" ? `Dismissed ${r.suggestion.key}` : `Accepted ${r.suggestion.key}`,
+        () => ctx.store.decideSuggestion(project.id, current.id, body, actorLabel(ctx.caller)));
+      const s = result.suggestion;
+      return { ok: true, suggestion: suggestionDetail(result.project, s), message: s.status === "dismissed" ? `${s.key} dismissed.` : s.taskKey ? `${s.key} added to the draft plan as ${s.taskKey}.` : `${s.key} accepted as a plan change. The Lead applies it on the Revisions tab before the task can start.`, link: link(ctx.caller, `/projects/${project.id}?tab=${s.status === "accepted" && !s.taskKey ? "revisions" : "suggestions"}`) };
     },
   }),
   tool({
@@ -541,7 +594,7 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
     lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked. You cannot accept ${caller.name}'s own work (tasks they own, help on or submitted): another Lead reviews it, or ${caller.name} accepts it in the browser.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
     "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug. To say where a project stands, post a short status update (post_update) instead of rewriting the project notes.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
-    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team are decided by a Lead in the browser, on the project's Suggestions tab." : "",
+    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team (list_suggestions) are accepted into the plan or dismissed with decide_suggestion, only when the Lead asks; on an approved plan an accepted suggestion becomes a plan change the Lead applies in the browser." : "",
     "Dev Hub explains every refusal in plain words: tell the person what it said rather than trying other ways around it.",
   ].filter(Boolean).join("\n");
 }

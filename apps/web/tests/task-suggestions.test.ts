@@ -45,8 +45,10 @@ test("a developer's agent suggests a task; nothing in the plan changes until a L
 
     refused(() => call(store, devCaller, "suggest_task", { projectId: project.id, title: "Add rate limiting to the contact form", why: "The same suggestion again, twice." }), /already waiting/, 409);
     refused(() => call(store, devCaller, "suggest_task", { projectId: project.id, title: "Something", why: "Belongs to nothing that exists.", deliverable: "No such deliverable" }), /no deliverable/, 404);
-    // The decision itself is not an agent tool for anyone.
-    assert.ok(!toolsFor(devCaller.viewer).concat(toolsFor({ ...devCaller.viewer, role: "lead" })).some((t) => t.name !== "accept_task" && /accept|decide|dismiss/.test(t.name)), "no agent tool decides a suggestion");
+    // Only a Lead's agent can decide a suggestion.
+    assert.ok(!toolsFor(devCaller.viewer).some((t) => t.name === "decide_suggestion"), "a developer's agent cannot decide a suggestion");
+    refused(() => call(store, devCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-1", decision: "dismiss", note: "Not needed right now, thanks." }), /for Leads/, 403);
+    assert.equal(call(store, devCaller, "list_suggestions", { projectId: project.id }).suggestions[0].deliverable, deliverable.title, "anyone can read them");
     const context = call(store, devCaller, "get_project", { projectId: project.id });
     assert.deepEqual(context.taskSuggestions.map((s: { key: string; status: string }) => [s.key, s.status]), [["SUG-1", "pending"]]);
   } finally { store.close(); }
@@ -91,6 +93,36 @@ test("accepting on a draft adds the task at once; dismissing keeps the reason", 
     // A developer's agent cannot reach a draft it was not given.
     refused(() => call(store, devCaller, "suggest_task", { projectId: draft.id, title: "Anything", why: "Should not be possible here." }), /not found/, 404);
     assert.ok(call(store, leadCaller, "get_project", { projectId: draft.id }).taskSuggestions.length === 2);
+  } finally { store.close(); }
+});
+
+test("a Lead's agent reads suggestions, accepts one into the plan and dismisses another with a reason", () => {
+  const { store, project, devCaller, leadCaller } = setup();
+  try {
+    const deliverable = allDeliverables(project.plan)[0];
+    call(store, devCaller, "suggest_task", { projectId: project.id, title: "Add rate limiting to the contact form", why: "Spam bots can submit the form without limit.", deliverable: deliverable.title, skill: "backend", estimateHours: [2, 4] });
+    call(store, devCaller, "suggest_task", { projectId: project.id, title: "Translate the site into Tamil", why: "A few clients asked for it." });
+    const pending = call(store, leadCaller, "list_suggestions", { projectId: project.id }).suggestions;
+    assert.deepEqual(pending.map((s: { key: string }) => s.key), ["SUG-2", "SUG-1"]);
+    assert.deepEqual(pending[1].estimateHours, [2, 4]); assert.equal(pending[1].suggestedBy, "Ravi");
+
+    refused(() => call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-9", decision: "accept" }), /no suggestion SUG-9/, 404);
+    refused(() => call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-2", decision: "accept" }), /does not name a deliverable/, 404);
+    refused(() => call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-2", decision: "dismiss", note: "No" }), /at least a sentence/);
+
+    // On an approved plan, accepting proposes a plan change; the Lead still applies it in the browser.
+    const accepted = call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "sug-1", decision: "accept" });
+    assert.equal(accepted.suggestion.status, "accepted"); assert.match(accepted.message, /Revisions tab/); assert.match(accepted.link, /tab=revisions$/);
+    assert.ok(store.pendingRevision(project.id), "a plan change waits for the Lead");
+    assert.equal(allTasks(store.project(project.id).plan).length, allTasks(project.plan).length, "approved work is unchanged until it is applied");
+    assert.match(store.activity(project.id)[0].message, /SUG-1 accepted · Proposed as a plan change.*by Akmal via Claude/);
+    assert.equal(store.activity(project.id)[0].via, "Claude");
+
+    const dismissed = call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-2", decision: "dismiss", note: "Not in this release; we will plan translations next quarter." });
+    assert.equal(dismissed.suggestion.status, "dismissed"); assert.match(dismissed.suggestion.decision.note, /next quarter/);
+    refused(() => call(store, leadCaller, "decide_suggestion", { projectId: project.id, suggestion: "SUG-2", decision: "dismiss", note: "Dismissing it a second time." }), /already dismissed/, 409);
+    assert.deepEqual(call(store, devCaller, "list_suggestions", { projectId: project.id, status: "all" }).suggestions.map((s: { key: string; status: string }) => [s.key, s.status]), [["SUG-2", "dismissed"], ["SUG-1", "accepted"]]);
+    assert.match(agentInstructions(leadCaller), /decide_suggestion/);
   } finally { store.close(); }
 });
 

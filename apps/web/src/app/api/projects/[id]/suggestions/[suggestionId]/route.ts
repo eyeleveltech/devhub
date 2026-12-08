@@ -7,7 +7,7 @@ import { getStore } from "@/lib/store";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string; suggestionId: string }> };
 
-/** A Lead accepts a suggestion (it enters the plan through a revision) or dismisses it. Browser only: agents cannot call this. */
+/** A Lead accepts a suggestion (it enters the plan through a revision) or dismisses it. A Lead's agent does the same through decide_suggestion. */
 export async function POST(request: Request, context: Context) {
   try {
     const viewer = await requireLead(request); enforceLimit("suggestions", viewer.id);
