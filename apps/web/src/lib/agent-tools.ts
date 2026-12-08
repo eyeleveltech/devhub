@@ -468,7 +468,7 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
-    name: "assign_task", leadOnly: true, description: "Choose who owns a task, and optional helpers. Works on draft and flexible projects; approved scheduled plans change through a plan revision.",
+    name: "assign_task", leadOnly: true, description: "Choose who owns a task, and optional helpers. On an approved project only Ready or In progress tasks can be reassigned; on a scheduled one the new owner needs weekly hours, and the task and the work waiting on it get new dates (the reply shows the new due date and forecast).",
     input: z.strictObject({ projectId, taskKey, owner: person, helpers: z.array(person).max(10).default([]) }),
     run: (ctx, a) => {
       const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey); const members = ctx.store.members();

@@ -153,14 +153,14 @@ test("a developer's agent reads the same project context, including notes and th
 test("assigning follows the browser's rules, and people are found by name", () => {
   const { store, project, first, leadCaller } = setup();
   try {
-    // Approved flexible projects allow reassignment; approved scheduled ones refuse with the browser's message.
+    // Approved flexible projects allow reassignment; approved scheduled ones book the new owner's hours, so they refuse someone without any.
     assert.equal(call(store, leadCaller, "assign_task", { projectId: project.id, taskKey: first.key, owner: "asha" }).task.owner, "Asha");
     refused(() => call(store, leadCaller, "assign_task", { projectId: project.id, taskKey: first.key, owner: "Nobody" }), /No team member/, 404);
     const scheduled: Project = store.importPlan({ ...example, project: { ...example.project, title: "Scheduled site" } }, "s.json");
     const t = allTasks(scheduled.plan)[0];
     const p = store.project(scheduled.id);
     store.db.prepare("UPDATE projects SET document=json_set(document,'$.status','active') WHERE id=?").run(p.id);
-    refused(() => call(store, leadCaller, "assign_task", { projectId: p.id, taskKey: t.key, owner: "Asha" }), /reviewed plan revision/);
+    refused(() => call(store, leadCaller, "assign_task", { projectId: p.id, taskKey: t.key, owner: "Asha" }), /Asha has no weekly hours/);
   } finally { store.close(); }
 });
 

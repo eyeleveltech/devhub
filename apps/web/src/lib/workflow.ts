@@ -19,6 +19,27 @@ export function refreshSchedule(project: Project, members: Member[], others: Pro
   const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
   return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations, [], availability);
 }
+/**
+ * Books a reassigned task on an approved, scheduled project again. The task, and any not-yet-started
+ * work that waits on it, are booked from today; everything else keeps its owner, dates and hours.
+ * Waiting tasks keep their current owners. If the new booking cannot be made, nothing changes.
+ */
+export function rescheduleReassigned(project: Project, taskId: string, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY) {
+  const plan = structuredClone(project.plan); const tasks = allTasks(plan);
+  const moving = new Set([taskId]);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const t of tasks) if (t.status === "ready" && !moving.has(t.id) && t.dependsOn.some((id) => moving.has(id))) { moving.add(t.id); changed = true; }
+  }
+  const pinned = tasks.filter((t) => t.id !== taskId && moving.has(t.id) && t.ownerId && !t.ownerLocked).map((t) => t.id);
+  tasks.filter((t) => pinned.includes(t.id)).forEach((t) => { t.ownerLocked = true; });
+  const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  const start = project.startDate ? [project.startDate, today()].sort().at(-1)! : project.startDate;
+  const next = schedulePlan(plan, members, start, project.holidays, reservations, tasks.filter((t) => !moving.has(t.id)).map((t) => t.id), availability);
+  if (next.scheduleWarnings.length) throw new AppError(`The task could not be booked for its new owner: ${next.scheduleWarnings.join(" ")}`);
+  allTasks(next).filter((t) => pinned.includes(t.id)).forEach((t) => { t.ownerLocked = false; });
+  return next;
+}
 export function codeLinkFor(project:Project,value:string):CodeEvidence {
   let url:URL;try{url=new URL(value);}catch{throw new AppError("Use a GitHub issue or pull request URL");}
   const match=url.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/([1-9]\d*)\/?$/);
@@ -76,11 +97,21 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     project.plan = refreshSchedule(project, members, others, availability);
     message = action.trackingMode === "flexible" ? "Flexible tracking selected; no calendar commitment or capacity reservation" : "Capacity scheduling selected";
   } else if (action.action === "assignTask" && task) {
-    if (project.status !== "draft" && project.trackingMode !== "flexible") throw new AppError("Approved scheduled assignments require a reviewed plan revision");
     validatePeople(action.ownerId, action.helperIds, members);
+    const owner = members.find((m) => m.id === action.ownerId)!;
+    const previous = members.find((m) => m.id === task.ownerId)?.name;
+    if (project.status === "active") {
+      // Submitted and accepted work keeps the people who did it.
+      if (task.status === "in_review" || task.status === "done") throw new AppError(`${task.key} is ${taskStateNames[task.status].toLowerCase()}. Only Ready or In progress tasks can be reassigned; send it back first if someone else should finish it.`, 409);
+      if (project.trackingMode !== "flexible" && owner.hoursPerWeek <= 0) throw new AppError(`${owner.name} has no weekly hours, so nothing can be booked for them. Give them hours on the Team page first.`);
+    }
+    const ownerChanged = task.ownerId !== action.ownerId;
     Object.assign(task, { ownerId: action.ownerId, ownerLocked: true, helperIds: action.helperIds });
     if (project.status === "draft") project.plan = refreshSchedule(project, members, others, availability);
-    message = `${task.key}: owner and helpers updated`;
+    else if (project.trackingMode !== "flexible" && ownerChanged) project.plan = rescheduleReassigned(project, task.id, members, others, availability);
+    const moved = allTasks(project.plan).find((t) => t.id === task.id)!;
+    const dates = project.status === "active" && project.trackingMode !== "flexible" ? `; due ${moved.dueDate ?? "unscheduled"}, project forecast ${project.plan.forecastDate ?? "unscheduled"}` : "";
+    message = ownerChanged ? `${task.key}: reassigned ${previous ? `from ${previous} ` : ""}to ${owner.name}${dates}` : `${task.key}: owner and helpers updated`;
   } else if (action.action === "editTask" && task) {
     draftOnly();
     if (action.highHours < action.lowHours) throw new AppError("The high estimate must be at least the low estimate");
