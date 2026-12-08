@@ -374,9 +374,9 @@ export class WorkspaceStore {
       this.record(id, "Plan revision dismissed; active work unchanged");
     });
   }
-  act(id: string, action: ProjectAction, actor?: string): Project {
+  act(id: string, action: ProjectAction, actor?: string, actorMemberId: string | null = null): Project {
     return this.transaction(() => {
-      const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id), this.availability());
+      const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id), this.availability(), actorMemberId);
       return this.persist(project, actor ? `${message} · by ${actor}` : message);
     });
   }

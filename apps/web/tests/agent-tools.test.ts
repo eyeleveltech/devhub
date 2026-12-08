@@ -94,6 +94,42 @@ test("only a Lead's agent accepts work or sends it back, always with feedback", 
   } finally { store.close(); }
 });
 
+test("a Lead's agent cannot accept its own person's work: submitted by them, owned by them, or helped on", () => {
+  const { store, project, first, second, leadCaller, devCaller, ids } = setup();
+  const leadId = leadCaller.viewer.memberId!;
+  const task = (key: string) => allTasks(store.project(project.id).plan).find((t) => t.key === key)!;
+  try {
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: first.key });
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: first.key, notes: "Ready for a check, see the PR." });
+    assert.equal(task(first.key).submittedById, ids.ravi, "Dev Hub records who submitted the work");
+    call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: first.key, feedback: "Checked Ravi's form and its PR against the checks." });
+
+    // A Lead may work on Asha's task, but then their agent cannot also accept it.
+    call(store, leadCaller, "start_task", { projectId: project.id, taskKey: second.key });
+    call(store, leadCaller, "submit_task", { projectId: project.id, taskKey: second.key, notes: "Built the page and tested it on a phone." });
+    assert.equal(task(second.key).submittedById, leadId);
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: second.key, feedback: "Checked my own page and it works." }), /is Akmal's own work \(they submitted it\), so Akmal's agent cannot accept it/, 403);
+    assert.equal(task(second.key).status, "in_review", "the refused acceptance changed nothing");
+    assert.match(agentInstructions(leadCaller), /cannot accept Akmal's own work/);
+    // The person can still check it and accept it in the browser.
+    let p = store.project(project.id);
+    p = store.act(p.id, { action: "task", version: p.version, taskId: second.id, status: "done", evidenceUrl: "", notes: task(second.key).notes, reviewNotes: "Checked on a phone; meets the checks.", blocker: "" }, "akmal", leadId);
+    assert.equal(task(second.key).status, "done");
+
+    // Akmal owns the next task and Ravi helps; Ravi submits it, and it is still Akmal's own work.
+    const third = allTasks(p.plan)[2];
+    p = store.act(p.id, { action: "assignTask", version: p.version, taskId: third.id, ownerId: leadId, helperIds: [ids.ravi] });
+    call(store, devCaller, "start_task", { projectId: project.id, taskKey: third.key });
+    call(store, devCaller, "submit_task", { projectId: project.id, taskKey: third.key, notes: "Ran the test plan; results are in the notes." });
+    refused(() => call(store, leadCaller, "accept_task", { projectId: project.id, taskKey: third.key, feedback: "Checked the test results in the notes." }), /\(they own it\)/, 403);
+    // Sending work back is still allowed: it does not approve anything.
+    assert.equal(call(store, leadCaller, "request_changes", { projectId: project.id, taskKey: third.key, feedback: "Add the results for the booking form too." }).task.status, "in_progress");
+
+    const saved = JSON.parse(JSON.stringify(store.exportData()));
+    assert.equal(validateWorkspaceBackup(saved).projects[0].plan.milestones[0].deliverables[0].tasks[0].submittedById, ids.ravi, "backups keep who submitted");
+  } finally { store.close(); }
+});
+
 test("a Lead's agent cannot accept blocked work", () => {
   const { store, project, first, leadCaller, devCaller } = setup();
   try {

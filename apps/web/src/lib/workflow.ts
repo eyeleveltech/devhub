@@ -64,7 +64,7 @@ function validatePeople(owner: string | null | undefined, helpers: string[], mem
   if (new Set(helpers).size !== helpers.length || helpers.includes(owner)) throw new AppError("Choose each helper once, separately from the owner");
   if (helpers.some((id) => !members.some((m) => m.id === id))) throw new AppError("Choose existing team members as helpers");
 }
-export function applyAction(source: Project, action: ProjectAction, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY): { project: Project; message: string } {
+export function applyAction(source: Project, action: ProjectAction, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY, actorMemberId: string | null = null): { project: Project; message: string } {
   if (source.version !== action.version) throw new AppError("This project changed while you were editing. Refresh and review the latest version.", 409);
   const project = structuredClone(source); const plan = project.plan;
   function invalidateSignOff(container: Milestone) {
@@ -169,6 +169,7 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     const before = { status: task.status, blocker: task.blocker };
     Object.assign(task, { status: action.status, evidenceUrl: action.evidenceUrl, notes: action.notes, blocker: action.blocker });
     if (action.reviewNotes !== undefined) task.reviewNotes = action.reviewNotes;
+    if (action.status === "in_review" && before.status !== "in_review") task.submittedById = actorMemberId;
     const transitions: Record<string, string> = { "ready>in_progress": "work started", "in_progress>in_review": "submitted for review", "in_review>done": "accepted", "in_review>in_progress": "changes requested", "done>in_progress": "reopened" };
     const parts = [before.status !== action.status ? transitions[`${before.status}>${action.status}`] ?? taskStateNames[action.status].toLowerCase() : "",
       action.blocker && action.blocker !== before.blocker ? `blocked: ${action.blocker.slice(0, 120)}` : !action.blocker && before.blocker ? "unblocked" : ""].filter(Boolean);

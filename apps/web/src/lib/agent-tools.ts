@@ -79,10 +79,18 @@ function change<T>(ctx: Context, tool: string, summary: (result: T) => string, w
   ctx.caller.log?.(tool, summary(result));
   return result;
 }
+/** Why a task counts as this person's own work, or null. An agent never accepts its own person's work. */
+function ownWork(project: Project, task: Task, memberId: string | null | undefined): string | null {
+  if (!memberId) return null;
+  if (task.submittedById === memberId) return "they submitted it";
+  if (task.ownerId === memberId) return "they own it";
+  if ((task.helperIds ?? project.helperIds ?? []).includes(memberId)) return "they help on it";
+  return null;
+}
 function act(ctx: Context, tool: string, project: Project, action: ProjectAction, summary: string) {
   const parsed = projectAction.parse(action);
   assertProjectAction(ctx.caller.viewer, project, parsed);
-  return change(ctx, tool, () => summary, () => ctx.store.act(project.id, parsed, actorLabel(ctx.caller)));
+  return change(ctx, tool, () => summary, () => ctx.store.act(project.id, parsed, actorLabel(ctx.caller), ctx.caller.viewer.memberId ?? null));
 }
 
 const memberName = (members: Member[], id: string | null | undefined) => id ? members.find((m) => m.id === id)?.name ?? "former team member" : null;
@@ -308,11 +316,13 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
-    name: "accept_task", leadOnly: true, description: "Accept a task that is In review, marking it Done. First check the submitted notes and evidence link against the deliverable's acceptance checks (get_task), and record what you checked as feedback. The task must have no blocker and its dependencies must be done.",
+    name: "accept_task", leadOnly: true, description: "Accept a task that is In review, marking it Done. First check the submitted notes and evidence link against the deliverable's acceptance checks (get_task), and record what you checked as feedback. The task must have no blocker and its dependencies must be done. You cannot accept your own work: a task you own, help on or submitted is accepted by another Lead, or by you in the browser.",
     input: z.strictObject({ projectId, taskKey, feedback: z.string().trim().min(10, "Say what you checked in at least a sentence").max(2000).describe("What you checked and why the work is accepted. The developer sees this.") }),
     run: (ctx, a) => {
       const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey);
       if (task.status !== "in_review") throw new AppError(task.status === "done" ? `${task.key} is already accepted.` : `${task.key} is ${task.status.replace("_", " ")}. Only work submitted for review can be accepted.`, 409);
+      const own = ownWork(project, task, ctx.caller.viewer.memberId);
+      if (own) throw new AppError(`${task.key} is ${ctx.caller.name}'s own work (${own}), so ${ctx.caller.name}'s agent cannot accept it. Another Lead reviews it, or ${ctx.caller.name} checks it and accepts it in the browser.`, 403);
       const next = act(ctx, "accept_task", project, { action: "task", version: project.version, taskId: task.id, status: "done", evidenceUrl: task.evidenceUrl, notes: task.notes, reviewNotes: a.feedback, blocker: task.blocker }, `Accepted ${task.key}`);
       return { ok: true, message: "Accepted. The task is Done.", task: taskView(next, findTask(next, task.key), ctx.store.members()) };
     },
@@ -528,7 +538,7 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
     "Before working on a project, call get_project and follow its team rules and project notes. Call next_task to see what to do next, and list_tasks or get_task for detail.",
     lead ? "You may work on any task." : `Work only on tasks assigned to ${caller.name}; call my_work to see them.`,
     "Start a task (start_task) before working on it. When it is done, submit it for review (submit_task) with notes on what changed and the pull request or commit link.",
-    lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
+    lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked. You cannot accept ${caller.name}'s own work (tasks they own, help on or submitted): another Lead reviews it, or ${caller.name} accepts it in the browser.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
     "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug. To say where a project stands, post a short status update (post_update) instead of rewriting the project notes.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
     lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team are decided by a Lead in the browser, on the project's Suggestions tab." : "",

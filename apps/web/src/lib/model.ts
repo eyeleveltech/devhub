@@ -88,6 +88,8 @@ export type Task = z.infer<typeof taskContent> & {
   notes: string;
   /** The Lead's latest review decision feedback. Kept apart from the developer's own notes. */
   reviewNotes?: string;
+  /** The team member who last sent this task for review; their own agent may not accept it. */
+  submittedById?: string | null;
   blocker: string;
   platforms?: Platform[];
 };

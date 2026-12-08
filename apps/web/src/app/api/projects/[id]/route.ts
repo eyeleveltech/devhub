@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: Context) {
     const code=z.object({action:z.literal("syncCodeLink"),version:z.number().int().positive(),taskId:z.string()}).safeParse(body);
     if(code.success){const p=getStore().project(id);assertReadProject(viewer,p);enforceLimit("github",viewer.id);if(p.version!==code.data.version)throw new AppError("Project changed. Refresh first.",409);const task=allTasks(p.plan).find(t=>t.id===code.data.taskId);if(!task?.codeLink)throw new AppError("Link a GitHub issue or pull request first");codeLinkFor(p,task.codeLink.url);return Response.json({project:getStore().updateCodeEvidence(id,p.version,task.id,await syncCodeEvidence(task.codeLink))});}
     const action=projectAction.parse(body); assertProjectAction(viewer,getStore().project(id),action);
-    return Response.json({ project: getStore().act(id, action, viewer.login) });
+    return Response.json({ project: getStore().act(id, action, viewer.login, viewer.memberId ?? null) });
   } catch (error) { return errorResponse(error); }
 }
 /** A Lead deletes a draft that was never approved. Approved projects are archived instead. */
