@@ -1,7 +1,7 @@
 import { allTasks, deliveryConfiguration, today, type Member, type Project } from "./model";
 import { hydrateImportedPlan, importedProjectInput, importFingerprint, IMPORT_REVIEW_TEXT, validatePlanDocument } from "./plan-import";
 import type { PlanDocument } from "./plan-document";
-import { schedulePlan } from "./scheduler";
+import { committedCapacity, schedulePlan } from "./scheduler";
 import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
 import { AppError, repositoryUrl, flexiblePlan } from "./workflow";
 import { withPlanDocument } from "./plan-from-project";
@@ -160,7 +160,7 @@ export function prepareRevision(source: Project, incoming: unknown, members: Mem
   const config = importedProjectInput(document); const repo = repositoryUrl(config.repositoryUrl);
   Object.assign(next, { title: config.title, brief: config.brief, kind: config.kind, platforms: config.platforms, workType: config.workType, featureScopes: config.featureScopes, launchStrategy: config.launchStrategy, launchOrder: config.launchOrder, mobileCodebase: config.mobileCodebase, startDate: config.startDate, targetDate: config.targetDate, holidays: config.holidays, plan: fresh, repository: repo === old.repository?.url ? old.repository : repo ? { url: repo, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null });
   const fixed = next.status === "active" ? allNewTasks.filter((t) => oldTasks.has(t.externalId!) && !reschedule.has(t.id)).map((t) => t.id) : [];
-  const reservations = others.filter((p) => p.id !== next.id && p.status === "active" && p.trackingMode !== "flexible").flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  const { reservations } = committedCapacity(others, next.id, members, availability);
   const start = next.status === "active" && next.startDate ? [next.startDate, today()].sort().at(-1)! : next.startDate;
   next.plan = next.trackingMode === "flexible" ? flexiblePlan(next) : schedulePlan(next.plan, members, start, next.holidays, reservations, fixed, availability);
   next.importedPlan = { ...old.importedPlan!, document: { ...document }, fingerprint: importFingerprint(document), importedAt: new Date().toISOString() };

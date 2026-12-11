@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { allDeliverables, allTasks, milestoneDependencies, projectRepositories, taskStateNames, type CodeEvidence, type Member, type Milestone, type Project, type ProjectAction, today } from "./model";
 import { validateGraph } from "./planning";
-import { schedulePlan } from "./scheduler";
+import { committedCapacity, describeHeld, schedulePlan } from "./scheduler";
 import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
 
 export class AppError extends Error {
@@ -16,7 +16,7 @@ export function repositoryUrl(value: string): string {
 }
 export function refreshSchedule(project: Project, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY) {
   if (project.trackingMode === "flexible") return flexiblePlan(project);
-  const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  const { reservations } = committedCapacity(others, project.id, members, availability);
   return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations, [], availability);
 }
 /**
@@ -33,7 +33,7 @@ export function rescheduleReassigned(project: Project, taskId: string, members: 
   }
   const pinned = tasks.filter((t) => t.id !== taskId && moving.has(t.id) && t.ownerId && !t.ownerLocked).map((t) => t.id);
   tasks.filter((t) => pinned.includes(t.id)).forEach((t) => { t.ownerLocked = true; });
-  const reservations = others.filter((p) => p.status === "active" && p.trackingMode !== "flexible" && p.id !== project.id).flatMap((p) => allTasks(p.plan).filter((t) => t.status !== "done").flatMap((t) => t.allocations));
+  const { reservations } = committedCapacity(others, project.id, members, availability);
   const start = project.startDate ? [project.startDate, today()].sort().at(-1)! : project.startDate;
   const next = schedulePlan(plan, members, start, project.holidays, reservations, tasks.filter((t) => !moving.has(t.id)).map((t) => t.id), availability);
   if (next.scheduleWarnings.length) throw new AppError(`The task could not be booked for its new owner: ${next.scheduleWarnings.join(" ")}`);
@@ -141,15 +141,15 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
   } else if (action.action === "approve") {
     draftOnly();
     if (plan.assumptions.some((a) => a.blocking && !a.resolved)) throw new AppError("Review and confirm the blocking assumptions before approving");
-    const overdue = others.filter((p) => p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()));
-    if (overdue && project.trackingMode !== "flexible") throw new AppError("Another active project has overdue unfinished work. Review that work before reserving new capacity.");
+    // Overdue work elsewhere is held on its owners from today, so this plan is booked around it.
+    const { held } = committedCapacity(others, project.id, members, availability);
     project.plan = refreshSchedule(project, members, others, availability);
     if (project.trackingMode === "flexible") {
       validatePeople(project.primaryOwnerId, project.helperIds ?? [], members);
       for (const t of allTasks(project.plan)) validatePeople(t.ownerId, (t.helperIds ?? project.helperIds ?? []).filter((id) => id !== t.ownerId), members);
     } else if (!project.plan.forecastDate) throw new AppError(project.plan.scheduleWarnings[0] ?? "Add start date, team availability and valid assignments before approval");
     if (project.targetDate && project.plan.forecastDate && project.plan.forecastDate > project.targetDate && !action.acknowledgeRisk) throw new AppError("The forecast misses the target. Adjust the plan or explicitly acknowledge the schedule risk.");
-    project.status = "active"; message = project.trackingMode === "flexible" ? "Flexible plan approved; responsibility confirmed without a calendar commitment" : "Plan approved and capacity reserved";
+    project.status = "active"; message = project.trackingMode === "flexible" ? "Flexible plan approved; responsibility confirmed without a calendar commitment" : `Plan approved and capacity reserved${held.length ? `; booked after ${describeHeld(held, members)}` : ""}`;
   } else if (action.action === "task" && task) {
     if (project.status !== "active") throw new AppError("Approve this plan before starting work");
     const allowed = { ready: ["ready", "in_progress"], in_progress: ["in_progress", "in_review"], in_review: ["in_review", "in_progress", "done"], done: ["done", "in_progress"] };

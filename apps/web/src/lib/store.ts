@@ -3,7 +3,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { allTasks, today, projectRepositories, type CodeEvidence, type Activity, type Member, type Plan, type Project, type ProjectAction, type ProjectInput, type Repository } from "./model";
+import { allTasks, projectRepositories, type CodeEvidence, type Activity, type Member, type Plan, type Project, type ProjectAction, type ProjectInput, type Repository } from "./model";
 import { resolveFeatureScopes } from "./planning";
 import { hydrateImportedPlan, importFingerprint, importedProjectInput, validatePlanDocument } from "./plan-import";
 import { AppError, applyAction, refreshSchedule, repositoryUrl } from "./workflow";
@@ -353,7 +353,6 @@ export class WorkspaceStore {
       if (source.status === "active") {
         if (next.trackingMode !== "flexible" && !next.plan.forecastDate) throw new AppError(next.plan.scheduleWarnings[0] ?? "The revised plan needs feasible capacity before approval");
         if (prepared.report.missesTarget && !input.acknowledgeRisk) throw new AppError("The revised forecast misses the target. Explicitly acknowledge the schedule risk.");
-        if (next.trackingMode !== "flexible" && prepared.report.changes.some((c) => c.kind === "task") && this.projects().filter((p) => p.id !== id && p.status === "active").some((p) => allTasks(p.plan).some((t) => t.status !== "done" && t.dueDate && t.dueDate < today()))) throw new AppError("Another active project has overdue unfinished work. Review it before reserving revised capacity.");
         next.plan.assumptions.forEach((a) => { if (a.blocking) a.resolved = true; });
       }
       next.importedPlan!.fileName = input.proposalId ? pending!.fileName : input.fileName!;
