@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronRight, FolderKanban, Plus, TriangleAlert, Users } from "lucide-react";
 import { allDeliverables, allTasks, deliveryConfiguration, isOverdue, platformNames, plural, health, shortDate, type Project } from "@/lib/model";
-import { Badge, EmptyState } from "./ui";
+import { Badge } from "./ui";
+import { EmptyState } from "./empty-state";
 
 export function ProjectRows({ projects }: { projects: Project[] }) {
   return <div className="panel">{projects.map((p) => {

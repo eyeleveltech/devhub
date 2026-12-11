@@ -7,7 +7,8 @@ import { ACTIVE_STATES, bugStateNames, compareBugs, severityNames } from "@/lib/
 import type { Bug } from "@/lib/bugs";
 import type { TaskSuggestion } from "@/lib/task-suggestions";
 import { allTasks, isOverdue, shortDate, taskBadge, waitingOn, type Member, type Project, type Task } from "@/lib/model";
-import { Badge, StatusIcon, EmptyState, Field } from "./ui";
+import { Badge, StatusIcon, Field } from "./ui";
+import { EmptyState } from "./empty-state";
 
 /** Actionable first: in progress, then startable, then awaiting review, then waiting/blocked, then done. */
 function priority(project: Project, task: Task) {

@@ -8,7 +8,8 @@ import { ACTIVE_STATES, bugStateNames, compareBugs, environmentNames, isClosed, 
 import type { Bug } from "@/lib/bugs";
 import { shortDate } from "@/lib/model";
 import { BugForm, type BugFields, type BugPerson, type BugProject } from "./bug-form";
-import { Badge, Button, Dialog, mutate, EmptyState, Field } from "./ui";
+import { Badge, Button, Dialog, mutate, Field } from "./ui";
+import { EmptyState } from "./empty-state";
 
 export const severityTone: Record<Severity, string> = { critical: "danger", high: "warning", medium: "info", low: "neutral" };
 export const stateTone: Record<BugState, string> = { open: "neutral", in_progress: "info", fixed: "warning", verified: "success", wont_fix: "stale" };

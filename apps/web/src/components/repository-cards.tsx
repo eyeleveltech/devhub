@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GitBranch, GitPullRequest } from "lucide-react";
 import { projectRepositories, type Project } from "@/lib/model";
-import { Badge, Button, Message, mutate, EmptyState } from "./ui";
+import { Badge, Button, Message, mutate } from "./ui";
+import { EmptyState } from "./empty-state";
 
 export function RepositoryCards({ projects }: { projects: Project[] }) {
   const connected = projects.filter((p) => p.repository); const router = useRouter(); const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState("");

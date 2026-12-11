@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CalendarClock, TriangleAlert, Users } from "lucide-react";
 import { HORIZONS, type CapacityView, type MemberLoad, type WeekColumn, type WeekLoad } from "@/lib/capacity";
 import { shortDate } from "@/lib/model";
-import { Badge, EmptyState } from "./ui";
+import { Badge } from "./ui";
+import { EmptyState } from "./empty-state";
 
 const h = (value: number) => `${Number(value.toFixed(1))} h`;
 const percent = (part: number, whole: number) => whole > 0 ? Math.round(part / whole * 100) : 0;

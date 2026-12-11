@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { Plus, Users } from "lucide-react";
 import { roles, type Member } from "@/lib/model";
 import { describeWorkingDays, fullTimeWeeklyHours, type WorkCalendar } from "@/lib/calendar";
-import { Button, Dialog, Message, mutate, EmptyState, Field } from "./ui";
+import { Button, Dialog, Message, mutate, Field } from "./ui";
+import { EmptyState } from "./empty-state";
 
 export function TeamEditor({ members, calendar, canManage = true }: { members: Member[]; calendar: WorkCalendar; canManage?: boolean }) {
   const fullTime = fullTimeWeeklyHours(calendar);
