@@ -161,7 +161,7 @@ The shared components live in `apps/web/src/components/ui.tsx`. Use them rather 
 
 **Evidence item:** source, environment, PR or commit, recorded result, reviewer where relevant and last sync, linked to the real destination. A merged PR is labelled Merged; acceptance is shown separately.
 
-**Dialog** (`variant`: modal or sheet). A labelled title and close control, focus kept inside and returned on close, Escape to close. Protection for unsaved edits is still to be built: today, closing a dialog with typed but unsaved text discards it.
+**Dialog** (`variant`: modal or sheet). A labelled title and close control, focus kept inside and returned on close, Escape to close. If a field was changed and not saved, closing it (close button, Escape, or a click outside a sheet) first asks “Discard your changes?” with Keep editing focused; Escape keeps editing. A field counts as changed only if its value differs from when it was first touched, and submitting a form counts as saving it. Pass `guard={false}` for a dialog whose fields hold nothing worth keeping.
 
 **Utilities.** One-off spacing or type adjustments use the token utilities at the end of `globals.css` (`mt-6`, `mb-0`, `px-6`, `gap-3`, `text-title`, `inline`, `grow` …), not inline styles. Inline styles are only for values computed from data, such as an avatar's colour or a table's width from its week count.
 
