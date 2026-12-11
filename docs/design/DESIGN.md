@@ -43,29 +43,32 @@ Premium quality is expressed through hierarchy, consistent optical spacing, prop
 
 ## 3. Color system
 
-Colors must come from semantic tokens, never arbitrary component literals. The JSON defines both themes. The specimen opens in graphite to demonstrate the revised surface hierarchy; its theme button also exposes porcelain. The eventual application follows the system when no choice has been made and preserves an explicit user preference.
+Colors come from semantic tokens in [design-tokens.json](../../packages/design-tokens/design-tokens.json), never from component literals. Both themes are defined there; the application follows the computer's setting until the person picks a theme, then keeps their choice. The values below are the current tokens (premium v1.0, §14).
 
-| Role | Light | Dark | Use |
-| --- | --- | --- | --- |
-| Canvas | `#F6F6F8` | `#121316` | Page and navigation background |
-| Surface | `#FFFFFF` | `#191A1E` | Working surfaces |
-| Primary text | `#1A1C23` | `#F0F1F3` | Essential content |
-| Secondary text | `#505461` | `#C0C2CB` | Context and supporting labels |
-| Muted text | `#626875` | `#A0A4B0` | Metadata, never the only source of meaning |
-| Primary action | `#232630` | `#EAEBEF` | Monochrome main actions and active links |
-| Action foreground | `#FFFFFF` | `#17181C` | Text on primary controls |
-| Checkpoint highlight | `#E8EDF8` | `#2A3448` | Subtle current evidence/checkpoint |
-| Checkpoint text | `#364D79` | `#C1D0EF` | Text on the checkpoint highlight |
-| Focus | `#3D5BB1` | `#A6BDF7` | Keyboard focus, not decorative chrome |
+| Role | Token | Light | Dark | Use |
+| --- | --- | --- | --- | --- |
+| Canvas | `--bg` | `#F1F1F4` | `#08090A` | Page and sidebar background |
+| Surface | `--surface` | `#FFFFFF` | `#0F1012` | The main panel and working surfaces |
+| Inner surface | `--surface-subtle` | `#F7F7F9` | `#141518` | Panels inside panels, table heads |
+| Raised | `--surface-raised` | `#FFFFFF` | `#1A1B1F` | Buttons, menus, dialogs |
+| Primary text | `--fg` | `#16171C` | `#EDEDEF` | Essential content |
+| Secondary text | `--fg-secondary` | `#50525C` | `#A6A7AE` | Context and supporting labels |
+| Muted text | `--fg-muted` | `#696C76` | `#82848D` | Metadata, never the only source of meaning |
+| Accent | `--accent` | `#5B4FE0` | `#6A5EF0` | Primary action, active tab, selection, capacity bars |
+| On accent | `--on-accent` | `#FFFFFF` | `#FFFFFF` | Text and ticks on accent or semantic fills |
+| In review | `--review` | `#5B4FE0` | `#8F86FF` | The in-review status icon (brighter in dark so the shape reads) |
+| Focus | `--focus` | `#5B4FE0` | `#8F86FF` | Keyboard focus, not decoration |
 
-Semantic pairs remain available for success, warning, danger, info, stale and draft messages. Ordinary badges use neutral surfaces and text with a small semantic dot; critical failure messages can use the corresponding semantic pair. Meaning is always written in text. Color never carries the decision by itself.
+Semantic pairs (`--success`, `--warning`, `--danger`, `--info`, `--stale`, `--draft`, each with a `-bg`) carry status. Ordinary badges use neutral surfaces with a small semantic dot; critical messages can use the pair. Meaning is always written in text; colour never carries the decision by itself.
+
+Effects are tokens too: `--hover`, `--press`, `--glow`, `--scrim`, `--shadow-panel`, `--shadow-pop`, `--shadow-control` and `--sheen` (the primary button's top light). The brand mark's gradient and the avatar tones are the only literal colours left in the stylesheet: they are artwork, not interface colour.
 
 **Separate status families:**
 
 | Family | Labels | Display rule |
 | --- | --- | --- |
-| Work | Backlog, Ready, In progress, In review, Done | Neutral badge and text; a small blue marker can identify active work. |
-| Delivery health | On track, At risk, Late, Needs assessment | Small green, amber, rust or neutral markers; always include the written reason. |
+| Work | Backlog, Ready, In progress, In review, Done | Status icon shape plus a neutral badge (§14). |
+| Delivery health | On track, At risk, Late, Needs assessment | Small green, amber, red or neutral markers; always include the written reason. |
 | Evidence | Passed, Failed, Pending, Stale, Unavailable | Show a text label, source and last sync; missing data never appears green. |
 | Plan | Draft, Needs clarification, Ready for review, Approved | Draft is visually distinct from committed work. |
 
@@ -73,22 +76,30 @@ Do not color the entire project row red. Keep the warning at the failed promise 
 
 ## 4. Typography and layout
 
-Use Segoe UI Variable Display for headings and Segoe UI Variable Text for working UI, with Segoe UI/system fallbacks. Use Cascadia Mono or Consolas for task keys, branches and commit hashes. The optical display/text roles create a more coherent hierarchy than mixing an industrial display face with body UI. These choices work with the team's local Windows environment without external font requests. Other platforms may use the system fallbacks; a future self-hosted cross-platform family must be reviewed before replacing these tokens.
+Inter Variable, self-hosted, for all interface text and headings (`--font-ui`, `--font-heading`); Cascadia Mono, SF Mono or Consolas for code, branches and hashes (`--font-code`). Task keys use the UI face with tabular numerals.
 
-| Role | Size / weight | Use |
+| Token | Size | Use |
 | --- | --- | --- |
-| Page heading | 28px / 600 | One clear page purpose |
-| Section heading | 20px / 600 | Major working groups |
-| Lead text | 16px / 400 | Brief explanation and input guidance |
-| Body/UI | 14px / 400 | Rows, controls and working content |
-| Label | 13px / 600 | Fields, short group labels |
-| Caption | 12px / 400 | Secondary metadata only |
+| `--text-display` | 28px | Page headings on wide screens |
+| `--text-page` | 24px | Page headings |
+| `--text-metric` | 20px | Summary values |
+| `--text-section` | 18px | Section headings |
+| `--text-heading` | 16px | Dialog and group headings |
+| `--text-lead` | 15px | Brief explanations |
+| `--text-title` | 14px | Panel titles, row titles |
+| `--text-body` | 13px | Body text, rows and controls |
+| `--text-small` / `--text-caption` | 12px | Badges, captions, secondary metadata |
+| `--text-micro` | 11px | Keyboard hints, counts in capsules |
 
-Use 1.5 body line height and 1.2 for headings. Essential instructions remain at least 14px. Use weight and text color before increasing font size. Use tabular numerals for dates, counts and effort ranges. Keep descriptions near 68 characters per line. A task title may wrap; do not shrink it to fit.
+Weights are 400 for text, 500 for labels and badges, 600 for headings. Avatar initials (9–10px) are the only sizes outside the scale. Line height is `--leading-body` 1.5 and `--leading-heading` 1.2. Use weight and colour before size. Keep descriptions near `--measure` (68ch). A task title may wrap; do not shrink it to fit.
 
-Use a 4px spacing unit: 4, 8, 12, 16, 20, 24, 32, 40 and 48px. Internal control gaps use 8px; working sections use 24px; major page areas use 32px. Standard rows are at least 52px. Controls are 40px on pointer devices with 16px inline padding; compact secondary controls can be 32px. Coarse-pointer controls have at least a 44px target. Dense metadata badges are an optical exception: 3px vertical padding, a 6px internal gap and a 5px marker.
+**Spacing** is a 4px scale with half steps for dense rows: `--space-0-5` 2px, `--space-1` 4, `--space-1-5` 6, `--space-2` 8, `--space-2-5` 10, `--space-3` 12, `--space-3-5` 14, `--space-4` 16, `--space-5` 20, `--space-6` 24, `--space-7` 28, `--space-8` 32, `--space-10` 40, `--space-12` 48. Every padding, margin and gap uses a token. The exceptions are hairline 1px offsets, layout sizes above 48px, and text-field padding (7px vertical), which centres 13px text in the 32px control height.
 
-Use close neutral surface steps and restrained borders as the depth strategy. Do not add decorative card shadows. Elevation is conveyed by placement, surfaces and a quiet boundary. Graphite layers are canvas `#121316`, working surface `#191A1E`, supporting surface `#202127`, and raised detail `#25262D`. Radius: 4px on small tags, 6px on controls, 8px on bounded panels, 12px on dialogs. Pills are for short statuses, never entire rows.
+**Controls:** `--control-height` 32px, small buttons `--control-compact` 28px, rows `--row-height` 44px. On touch screens every control is at least `--control-touch` 44px.
+
+**Radius:** `--radius-track` 2px (progress and load bars), `--radius-small` 5px (tags, keys), `--radius-control` 6px (buttons, fields), `--radius-card` 8px (messages, inner cards, code blocks), `--radius-panel` 12px (panels, the main area), `--radius-dialog` 14px, `--radius-pill` 999px (badges and count capsules only, never whole rows).
+
+Depth comes from surface steps, a hairline border and the panel shadow tokens (§14), not from extra decoration.
 
 ## 5. Application shell and navigation
 
@@ -130,19 +141,31 @@ Replanning opens a version comparison: Added / Changed / Removed, affected owner
 
 ## 8. Component contracts
 
-**Buttons:** one primary action in each working group. Use verb + object. Secondary actions are neutral outlined or quiet text buttons. Destructive actions require a labelled consequence and a suitable recovery/confirmation path. Disabled controls have a visible reason nearby; a tooltip alone is insufficient.
+The shared components live in `apps/web/src/components/ui.tsx`. Use them rather than rebuilding their markup.
 
-**Forms:** persistent label above every field, optional/required designation in text, meaningful helper text, and an error adjacent to the field. Preserve values after failure. Use native semantics and established accessible primitives for complex controls when implementing. Never use a placeholder as the only label.
+**Button** (`variant`: primary, secondary, quiet, danger; `size`: md or sm; `busy`). One primary action in each working group. Use verb + object. `size="sm"` is for actions inside rows, headings and dense lists; the size is set on the button, never inherited from the row it sits in. A link that looks like a button uses the same classes (`button`, the variant, and `button-small` for the small size). Destructive actions name the consequence and confirm or offer recovery. A disabled control has a visible reason nearby; a tooltip alone is insufficient.
 
-**Milestone row:** title, short promised result, accepted deliverables count, date/forecast, owner, health reason and next action. Expand to show deliverables. A completion indicator uses a count with a text label, such as “3 of 4 required deliverables accepted”; it is not an effort percentage.
+**Field** (`label`, `hint`, optional `className`). The label wraps the control, so clicking it focuses the control, and the hint sits underneath. Every input, select and textarea has a visible label; a placeholder is never the only label. Say "(optional)" in the label text. Errors show next to the field or in a Message at the top of the form, and values survive a failed submit.
 
-**Task row:** task key, title, work state, owner, due date and blocker/review cue. Put secondary context on a second line when necessary. Clicking the title opens detail; row actions remain keyboard reachable. Keep references and status accessible as separate concepts.
+**Badge** (`tone`: neutral, success, warning, danger, info, stale, draft). A 20px pill with a small dot and 12px/500 text. It never wraps. Use it for status; counts use the plain number capsule.
 
-**Evidence item:** source, environment, PR or commit/revision, recorded result, reviewer where relevant and last sync. Provide the actual destination as a link in the application. A merged PR is labelled Merged; acceptance is shown separately.
+**Message** (info, or `error`). In-page feedback for a workflow result. Errors scroll themselves into view and are announced. **Notice** (`.notice`, an icon plus a strong first line) is for warnings that need a decision, such as leave that clashes with booked work.
 
-**Drawer/dialog:** a clearly labelled title and close control, keyboard focus containment/return, Escape where appropriate and protection for unsaved edits. In the design preview, native dialog behavior is used; production must verify the supported browser behavior and accessible name.
+**EmptyState** (`icon`, `title`, `action`, children as the explanation). What a page or list shows before it has content: a 24px icon at 1.5 stroke, a heading that says what to do, one line of why, and the action that does it.
 
-**Notifications:** use in-page feedback for workflow results and a quiet toast for a completed reversible action. Critical errors stay near their source. Never announce success until the application confirms persistence.
+**Status icon.** Task state as a shape and a colour (§14). Always paired with the written state somewhere in the row.
+
+**Milestone row:** title, short promised result, accepted deliverables count, date/forecast, owner, health reason and next action. A completion indicator is a count with a text label, such as “3 of 4 required deliverables accepted”, not an effort percentage.
+
+**Task row:** task key, title, work state, owner, due date and blocker/review cue. The title link covers the row (§13); row actions stay keyboard reachable.
+
+**Evidence item:** source, environment, PR or commit, recorded result, reviewer where relevant and last sync, linked to the real destination. A merged PR is labelled Merged; acceptance is shown separately.
+
+**Dialog** (`variant`: modal or sheet). A labelled title and close control, focus kept inside and returned on close, Escape to close. Protection for unsaved edits is still to be built: today, closing a dialog with typed but unsaved text discards it.
+
+**Utilities.** One-off spacing or type adjustments use the token utilities at the end of `globals.css` (`mt-6`, `mb-0`, `px-6`, `gap-3`, `text-title`, `inline`, `grow` …), not inline styles. Inline styles are only for values computed from data, such as an avatar's colour or a table's width from its week count.
+
+**Notifications:** in-page feedback for workflow results. Critical errors stay near their source. Never announce success until the application confirms it was saved.
 
 ## 9. States and writing examples
 
@@ -167,15 +190,17 @@ Use semantic headings, landmarks, tables, links, labels and native buttons. A ke
 
 Target at least 4.5:1 for normal text and 3:1 for large text, following [W3C contrast guidance](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Meaningful control boundaries and focus must remain distinguishable; quiet decorative separators are not interactive boundaries. The 44px touch target is this product's ergonomic rule, not a claim that every WCAG AA target must be 44px.
 
-Feedback changes may take 120ms; occasional surfaces may take 180ms with the tokenized ease-out. Repeated commands should be immediate. Animate only purposeful transform/opacity changes. Honor reduced motion; do not animate timelines on load, loop attention effects or use motion to hide a slow request.
+Feedback changes take `--motion-feedback` 120ms; a press takes `--motion-press` 160ms; slide-in panels take `--motion-surface` 240ms on `--motion-drawer`. Everything else uses the `--motion-ease` ease-out. Repeated commands should be immediate. Animate only purposeful transform/opacity changes. Honor reduced motion; do not animate timelines on load, loop attention effects or use motion to hide a slow request.
 
 ## 11. Reuse and implementation rules
 
-Use semantic tokens from the JSON source; generate CSS from the same values. Reuse existing Flowzen primitives only after auditing their behavior and styles. Build shared components for the second real reuse: Button, Field, StatusBadge, MilestoneRow, TaskRow, EvidenceItem, ReviewPanel and EmptyState. Do not select a frontend library until the architecture review confirms the application's stack.
+Tokens: edit [design-tokens.json](../../packages/design-tokens/design-tokens.json), then run the web app's prepare step (`scripts/sync-tokens.mjs`) to regenerate `apps/web/src/app/tokens.css`; never edit that file by hand. Keep [design-tokens.css](../../packages/design-tokens/design-tokens.css) in step with the JSON. A value the scale does not have is a reason to add a token or to snap to the nearest step, not to hard-code it.
 
-Workflow rules are enforced on the server. Visual controls only expose valid actions; hiding a button does not enforce permission. Icons should come from one established icon family chosen with the implementation stack, not mixed emoji and bespoke icon sets. Every icon-only control needs an accessible name.
+Stylesheet: `apps/web/src/app/globals.css` keeps each component's rules in one place: its own block, plus any shared group it belongs to (such as one `font-size` rule for several row captions). When changing a component, edit that block rather than adding an override further down. Class names describe what a thing is (`badge`, `button-small`, `text-secondary`), not where it happens to sit.
 
-Keep application code out of planning artifacts. The preview is a design specimen with no API calls, authentication, repository connection, generated intelligence or saved project data. Its actions demonstrate states locally.
+Components: Button, Field, Badge, Message, EmptyState, StatusIcon and Dialog are shared (§8). Build a new shared component at the second real reuse. Icons come from Lucide only; every icon-only control needs an accessible name.
+
+Workflow rules are enforced on the server. Visual controls only expose valid actions; hiding a button does not enforce permission.
 
 ## 12. Reference research and review
 
