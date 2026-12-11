@@ -20,25 +20,42 @@ export function refreshSchedule(project: Project, members: Member[], others: Pro
   return schedulePlan(project.plan, members, project.startDate, project.holidays, reservations, [], availability);
 }
 /**
- * Books a reassigned task on an approved, scheduled project again. The task, and any not-yet-started
- * work that waits on it, are booked from today; everything else keeps its owner, dates and hours.
- * Waiting tasks keep their current owners. If the new booking cannot be made, nothing changes.
+ * Books one task on an approved, scheduled project again from today, with any not-yet-started work that waits on it.
+ * Everything else keeps its owner, dates and hours, and the moved tasks keep their owners. With a due date, the task
+ * must be able to finish by then; a later date than the earliest finish is kept as its due date, and the waiting work
+ * starts after it. If the booking cannot be made, it throws and nothing changes.
  */
-export function rescheduleReassigned(project: Project, taskId: string, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY) {
+function rebookFromToday(project: Project, taskId: string, members: Member[], others: Project[], availability: Availability, dueBy: string | null, failure: string) {
   const plan = structuredClone(project.plan); const tasks = allTasks(plan);
   const moving = new Set([taskId]);
   for (let changed = true; changed;) {
     changed = false;
     for (const t of tasks) if (t.status === "ready" && !moving.has(t.id) && t.dependsOn.some((id) => moving.has(id))) { moving.add(t.id); changed = true; }
   }
-  const pinned = tasks.filter((t) => t.id !== taskId && moving.has(t.id) && t.ownerId && !t.ownerLocked).map((t) => t.id);
+  const pinned = tasks.filter((t) => moving.has(t.id) && t.ownerId && !t.ownerLocked).map((t) => t.id);
   tasks.filter((t) => pinned.includes(t.id)).forEach((t) => { t.ownerLocked = true; });
   const { reservations } = committedCapacity(others, project.id, members, availability);
   const start = project.startDate ? [project.startDate, today()].sort().at(-1)! : project.startDate;
-  const next = schedulePlan(plan, members, start, project.holidays, reservations, tasks.filter((t) => !moving.has(t.id)).map((t) => t.id), availability);
-  if (next.scheduleWarnings.length) throw new AppError(`The task could not be booked for its new owner: ${next.scheduleWarnings.join(" ")}`);
+  const fixed = tasks.filter((t) => !moving.has(t.id)).map((t) => t.id);
+  let next = schedulePlan(plan, members, start, project.holidays, reservations, fixed, availability);
+  if (next.scheduleWarnings.length) throw new AppError(`${failure}: ${next.scheduleWarnings.join(" ")}`);
+  const booked = allTasks(next).find((t) => t.id === taskId)!;
+  if (dueBy && booked.dueDate! > dueBy) {
+    const hours = Math.round(booked.allocations.reduce((sum, a) => sum + a.hours, 0) * 100) / 100;
+    const owner = members.find((m) => m.id === booked.ownerId)?.name ?? "its owner";
+    throw new AppError(`${booked.key} needs ${hours} h of ${owner}'s time, so the earliest it can finish is ${booked.dueDate}. Choose ${booked.dueDate} or later, or reassign it.`);
+  }
+  if (dueBy && booked.dueDate! < dueBy) {
+    booked.dueDate = dueBy;
+    next = schedulePlan(next, members, start, project.holidays, reservations, [...fixed, taskId], availability);
+    if (next.scheduleWarnings.length) throw new AppError(`${failure}: ${next.scheduleWarnings.join(" ")}`);
+  }
   allTasks(next).filter((t) => pinned.includes(t.id)).forEach((t) => { t.ownerLocked = false; });
   return next;
+}
+/** Books a reassigned task, and the work waiting on it, on the new owner from today. */
+export function rescheduleReassigned(project: Project, taskId: string, members: Member[], others: Project[], availability: Availability = LEGACY_AVAILABILITY) {
+  return rebookFromToday(project, taskId, members, others, availability, null, "The task could not be booked for its new owner");
 }
 export function codeLinkFor(project:Project,value:string):CodeEvidence {
   let url:URL;try{url=new URL(value);}catch{throw new AppError("Use a GitHub issue or pull request URL");}
@@ -112,6 +129,16 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     const moved = allTasks(project.plan).find((t) => t.id === task.id)!;
     const dates = project.status === "active" && project.trackingMode !== "flexible" ? `; due ${moved.dueDate ?? "unscheduled"}, project forecast ${project.plan.forecastDate ?? "unscheduled"}` : "";
     message = ownerChanged ? `${task.key}: reassigned ${previous ? `from ${previous} ` : ""}to ${owner.name}${dates}` : `${task.key}: owner and helpers updated`;
+  } else if (action.action === "setTaskDue" && task) {
+    if (project.status !== "active") throw new AppError("A draft's dates come from its start date and the team's hours. Change the start date, estimates or owners instead.");
+    if (project.trackingMode === "flexible") throw new AppError("This project uses flexible tracking, so its tasks have no calendar dates.");
+    if (task.status !== "ready" && task.status !== "in_progress") throw new AppError(`${task.key} is ${taskStateNames[task.status].toLowerCase()}. Only Ready or In progress tasks get new dates.`, 409);
+    if (action.dueDate && action.dueDate < today()) throw new AppError(`Choose today (${today()}) or a later date.`);
+    const before = new Map(allTasks(source.plan).map((t) => [t.id, t.dueDate]));
+    project.plan = rebookFromToday(project, task.id, members, others, availability, action.dueDate || null, `${task.key} could not be booked again`);
+    const moved = allTasks(project.plan).find((t) => t.id === task.id)!;
+    const waiting = allTasks(project.plan).filter((t) => t.id !== task.id && t.dueDate !== before.get(t.id)).length;
+    message = `${task.key}: due date ${before.get(task.id) ? `moved from ${before.get(task.id)} ` : "set "}to ${moved.dueDate}${action.dueDate ? "" : " (as soon as possible)"}${waiting ? `; ${waiting} waiting task${waiting === 1 ? "" : "s"} moved` : ""}; project forecast ${project.plan.forecastDate ?? "unscheduled"}`;
   } else if (action.action === "editTask" && task) {
     draftOnly();
     if (action.highHours < action.lowHours) throw new AppError("The high estimate must be at least the low estimate");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { type Member, type Project, type Task } from "@/lib/model";
+import { shortDate, today, type Member, type Project, type Task } from "@/lib/model";
 import { Button, Message } from "./ui";
 
 type Save = (body: Record<string, unknown>) => Promise<void>;
@@ -22,4 +22,14 @@ export function TaskResponsibilities({ project, task, members, onSave }: { proje
   const booked = project.status === "active" && project.trackingMode !== "flexible";
   const reassigning = booked && Boolean(owner) && owner !== task.ownerId;
   return <form className="form-stack" style={{ marginTop: 24 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(""); try { await onSave({ action: "assignTask", version: project.version, taskId: task.id, ownerId: owner, helperIds: helpers }); } catch (error) { setError(error instanceof Error ? error.message : "Could not update responsibility"); } finally { setBusy(false); } }}><h3>Task responsibility</h3>{error ? <Message error>{error}</Message> : null}<People members={members} owner={owner} helpers={helpers} onOwner={setOwner} onHelpers={setHelpers} needsHours={booked} />{booked ? <p className="subtle-label" aria-live="polite">{reassigning ? `${task.key} will be booked again on ${members.find((m) => m.id === owner)?.name}'s hours, and the work waiting on it moves with it. Earlier work keeps its dates.` : "A new owner gets this task booked on their weekly hours, with new dates for it and the work waiting on it."}</p> : null}<Button type="submit" busy={busy}>{reassigning ? "Reassign and update dates" : "Save owner and helpers"}</Button></form>;
+}
+/** A Lead moves a task's due date on an approved, scheduled plan. Dev Hub books it again so the date fits the owner's hours. */
+export function TaskDueDate({ project, task, members, onSave }: { project: Project; task: Task; members: Member[]; onSave: Save }) {
+  const [date, setDate] = useState(""); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
+  const owner = members.find((m) => m.id === task.ownerId)?.name ?? "its owner";
+  const late = Boolean(task.dueDate && task.dueDate < today());
+  const explain = date
+    ? `${task.key} will be booked again on ${owner}'s hours from today, to finish by ${shortDate(date)}. Work waiting on it moves with it.`
+    : `Leave the date empty to book ${task.key} again from today, finishing as soon as ${owner}'s hours allow. Work waiting on it moves with it.`;
+  return <form className="form-stack" style={{ marginTop: 24 }} onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(""); try { await onSave({ action: "setTaskDue", version: project.version, taskId: task.id, dueDate: date }); setDate(""); } catch (error) { setError(error instanceof Error ? error.message : "Could not change the due date"); } finally { setBusy(false); } }}><h3>Due date</h3>{error ? <Message error>{error}</Message> : null}<p className="subtle-label">{task.dueDate ? <>Due {shortDate(task.dueDate)}{late ? <> · <span className="late-text">overdue</span></> : null}</> : "Not scheduled"}</p><label className="field">New due date · optional<input type="date" min={today()} value={date} onChange={(e) => setDate(e.target.value)} /></label><p className="subtle-label" aria-live="polite">{explain}</p><Button type="submit" busy={busy}>{date ? "Set due date" : "Book again from today"}</Button></form>;
 }

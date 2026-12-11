@@ -194,6 +194,7 @@ export const projectAction = z.discriminatedUnion("action", [
   z.object({...version,action:z.literal("linkCode"),taskId:z.string(),url:z.string().max(400)}),
   z.object({ ...version, action: z.literal("setTracking"), trackingMode: z.enum(["scheduled", "flexible"]), primaryOwnerId: z.string().nullable(), helperIds: z.array(z.string()).max(50) }),
   z.object({ ...version, action: z.literal("assignTask"), taskId: z.string(), ownerId: z.string(), helperIds: z.array(z.string()).max(50) }),
+  z.object({ ...version, action: z.literal("setTaskDue"), taskId: z.string(), dueDate: z.union([isoDate, z.literal("")]) }),
   z.object({ ...version, action: z.literal("editTask"), taskId: z.string(), title: z.string().trim().min(3).max(160), lowHours: z.number().min(0.5).max(160), highHours: z.number().min(0.5).max(240), ownerId: z.string().nullable() }),
   z.object({ ...version, action: z.literal("resolveAssumption"), index: z.number().int().nonnegative(), resolved: z.boolean() }),
   z.object({ ...version, action: z.literal("renameMilestone"), milestoneId: z.string(), title: z.string().trim().min(3).max(120) }),

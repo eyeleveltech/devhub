@@ -2,14 +2,14 @@ import { z } from "zod";
 import { assertProjectAction, assertReadProject, canReadProject, type Viewer } from "./accounts";
 import { bugActor, visibleBugs } from "./bug-access";
 import { ACTIVE_STATES, bugEditChanges, bugInput, compareBugs, isClosed, type Bug, type BugActor } from "./bugs";
-import { allTasks, isOverdue, projectAction, skills, states, today, waitingOn, type Member, type Project, type ProjectAction, type Task } from "./model";
+import { allTasks, isoDate, isOverdue, projectAction, skills, states, today, waitingOn, type Member, type Project, type ProjectAction, type Task } from "./model";
 import { completePlanKit } from "./plan-format";
 import { exportRevisionPlan } from "./plan-revisions";
 import { validatePlanDocument } from "./plan-import";
 import type { ProjectUpdate, WorkspaceStore } from "./store";
 import { repoInstructions } from "./repo-instructions";
 import type { TaskSuggestion } from "./task-suggestions";
-import { AppError } from "./workflow";
+import { AppError, applyAction } from "./workflow";
 
 /**
  * What an AI agent can do in Dev Hub, acting as one person through their key. Every change goes through the
@@ -541,6 +541,32 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
+    name: "set_task_due_date", leadOnly: true,
+    description: "Change when a Ready or In progress task on an approved, scheduled project is due. Its full estimate is booked again from today on its owner, finishing by the date given (leave dueDate out for as soon as possible), and the work waiting on it moves with it. Call it first without confirm: that changes nothing and shows what would move. Show that to the person, and call again with the same values and confirm: true only after they agree.",
+    input: z.strictObject({
+      projectId, taskKey,
+      dueDate: isoDate.optional().describe("The new due date, YYYY-MM-DD, today or later. Leave it out to finish as soon as the owner's hours allow."),
+      confirm: z.boolean().default(false).describe("false (the default) previews the change; true makes it, after the person has seen the preview and agreed."),
+    }),
+    run: (ctx, a) => {
+      const project = readable(ctx, a.projectId); const task = findTask(project, a.taskKey); const members = ctx.store.members();
+      const action: ProjectAction = { action: "setTaskDue", version: project.version, taskId: task.id, dueDate: a.dueDate ?? "" };
+      if (a.confirm) {
+        const next = act(ctx, "set_task_due_date", project, action, `Moved ${task.key}'s due date`);
+        return { ok: true, task: taskView(next, findTask(next, task.key), members), forecastDate: next.plan.forecastDate };
+      }
+      assertProjectAction(ctx.caller.viewer, project, action);
+      const { project: next, message } = applyAction(project, action, members, ctx.store.projects().filter((p) => p.id !== project.id), ctx.store.availability(), ctx.caller.viewer.memberId ?? null);
+      const before = new Map(allTasks(project.plan).map((t) => [t.id, t.dueDate]));
+      const moves = allTasks(next.plan).filter((t) => t.dueDate !== before.get(t.id)).map((t) => ({ key: t.key, title: t.title, owner: memberName(members, t.ownerId), from: before.get(t.id) ?? null, to: t.dueDate }));
+      return {
+        preview: true, changed: false, summary: message, moves,
+        forecast: { from: project.plan.forecastDate, to: next.plan.forecastDate },
+        next: "Nothing has changed yet. Show this to the person; if they agree, call set_task_due_date again with the same values and confirm: true.",
+      };
+    },
+  }),
+  tool({
     name: "set_project_notes", leadOnly: true, description: "Replace the project's notes: rules, stack, conventions and decisions every agent must follow. Pass the version from get_project.",
     input: z.strictObject({ projectId, text: z.string(), version: z.number().int().nonnegative() }),
     run: (ctx, a) => { const project = readable(ctx, a.projectId); const notes = change(ctx, "set_project_notes", () => `Updated notes on "${project.title}"`, () => ctx.store.saveProjectNotes(project.id, a.text, a.version, actorLabel(ctx.caller))); return { ok: true, version: notes.version }; },
@@ -594,7 +620,7 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
     lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked. You cannot accept ${caller.name}'s own work (tasks they own, help on or submitted): another Lead reviews it, or ${caller.name} accepts it in the browser.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
     "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug. To say where a project stands, post a short status update (post_update) instead of rewriting the project notes.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
-    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team (list_suggestions) are accepted into the plan or dismissed with decide_suggestion, only when the Lead asks; on an approved plan an accepted suggestion becomes a plan change the Lead applies in the browser." : "",
+    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team (list_suggestions) are accepted into the plan or dismissed with decide_suggestion, only when the Lead asks; on an approved plan an accepted suggestion becomes a plan change the Lead applies in the browser. To move a task's due date, call set_task_due_date without confirm, show the person what would move, and confirm only after they agree." : "",
     "Dev Hub explains every refusal in plain words: tell the person what it said rather than trying other ways around it.",
   ].filter(Boolean).join("\n");
 }
