@@ -25,7 +25,7 @@ export function BackupPanel({ files, lastError, lastErrorAt, dailyKept, manualKe
     catch (e) { setError(e instanceof Error ? e.message : "Could not back up"); } finally { setBusy(false); }
   }
   return <section className="panel panel-pad form-stack" aria-labelledby="backups-title">
-    <div className="section-heading" style={{ marginBottom: 0 }}><div><h2 id="backups-title">Automatic backups</h2><p>{enabled ? `Every day the server saves a full copy of the database. The last ${dailyKept} days are kept, plus your last ${manualKept} manual backups.` : "Daily backups are turned off on this server (DEV_HUB_DAILY_BACKUPS=0). Manual backups still work."} A backup is also taken before every deploy.</p></div><Badge tone={tone}>{label}</Badge></div>
+    <div className="section-heading mb-0"><div><h2 id="backups-title">Automatic backups</h2><p>{enabled ? `Every day the server saves a full copy of the database. The last ${dailyKept} days are kept, plus your last ${manualKept} manual backups.` : "Daily backups are turned off on this server (DEV_HUB_DAILY_BACKUPS=0). Manual backups still work."} A backup is also taken before every deploy.</p></div><Badge tone={tone}>{label}</Badge></div>
     {lastError ? <Message error>The last backup failed{lastErrorAt ? ` at ${when(lastErrorAt)}` : ""}: {lastError}. It is retried every hour.</Message> : null}
     {error ? <Message error>{error}</Message> : null}
     {done ? <Message>{done}</Message> : null}

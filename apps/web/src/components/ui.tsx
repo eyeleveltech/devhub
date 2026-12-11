@@ -1,13 +1,21 @@
 "use client";
 
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { X, LoaderCircle } from "lucide-react";
+import { X, LoaderCircle, type LucideIcon } from "lucide-react";
 
 export function Button({ variant = "secondary", size = "md", busy, className = "", children, disabled, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "quiet" | "danger"; size?: "md" | "sm"; busy?: boolean }) {
   return <button {...props} disabled={disabled || busy} className={["button", variant, size === "sm" ? "button-small" : "", className].filter(Boolean).join(" ")} aria-busy={busy || undefined}>{busy ? <LoaderCircle size={16} className="spinner" aria-hidden="true" /> : null}{children}</button>;
 }
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
   return <span className={`badge ${tone}`}><span aria-hidden="true" />{children}</span>;
+}
+/** A labelled form control. The label wraps the control, so clicking the label focuses it; the hint sits underneath. */
+export function Field({ label, hint, className, children }: { label: ReactNode; hint?: ReactNode; className?: string; children: ReactNode }) {
+  return <label className={className ? `field ${className}` : "field"}>{label}{children}{hint !== undefined ? <small>{hint}</small> : null}</label>;
+}
+/** What a list or page shows when it has nothing in it yet: an icon, a heading, what to do next and, optionally, the action that does it. */
+export function EmptyState({ icon: Icon, title, action, children }: { icon: LucideIcon; title: ReactNode; action?: ReactNode; children?: ReactNode }) {
+  return <div className="panel empty"><div className="empty-icon"><Icon size={24} strokeWidth={1.5} aria-hidden="true" /></div><h2>{title}</h2>{children !== undefined ? <p>{children}</p> : null}{action}</div>;
 }
 export function Message({ children, error = false }: { children: ReactNode; error?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

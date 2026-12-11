@@ -20,7 +20,7 @@ export default async function AgentsPage() {
   const keys = agentKeyViews(viewer, agentKeys(), accounts(), store);
   return <>
     <div className="page-header"><div><h1>Agents</h1><p>Connect Claude Code, Codex, Antigravity or another agent that supports MCP. It works as you: it reads the team rules and project notes, then keeps your tasks and bugs up to date here while you work.</p></div></div>
-    <ol className="agent-steps" style={{ marginBottom: 32 }}>
+    <ol className="agent-steps mb-8">
       <li><strong>Create a key</strong><p>One for each agent or computer. It carries your permissions, nothing more.</p></li>
       <li><strong>Paste the setup</strong><p>Dev Hub gives you the exact command or config for your agent.</p></li>
       <li><strong>Point the repository at Dev Hub</strong><p>Copy the block from a project&rsquo;s Notes tab into its AGENTS.md or CLAUDE.md, so every session checks Dev Hub on its own.</p></li>

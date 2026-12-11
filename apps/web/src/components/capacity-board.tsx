@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, TriangleAlert, Users } from "lucide-react";
 import { HORIZONS, type CapacityView, type MemberLoad, type WeekColumn, type WeekLoad } from "@/lib/capacity";
 import { shortDate } from "@/lib/model";
-import { Badge } from "./ui";
+import { Badge, EmptyState } from "./ui";
 
 const h = (value: number) => `${Number(value.toFixed(1))} h`;
 const percent = (part: number, whole: number) => whole > 0 ? Math.round(part / whole * 100) : 0;
@@ -59,7 +59,7 @@ export function CapacityBoard({ view, weeks, isLead }: { view: CapacityView; wee
   const free = Math.max(0, view.available - view.booked);
   const header = <div className="page-header"><div><h1>Workload</h1><p>{isLead ? "Who has room for new work and who is overbooked, week by week." : "Your booked work and free time, week by week."} Approved plans count as booked. Draft plans show what approving them would add. Leave, company holidays and the office calendar are already taken out.</p></div>
     <nav className="segmented" aria-label="Period">{HORIZONS.map((n) => <Link key={n} href={`/workload?weeks=${n}`} className={n === weeks ? "active" : undefined} aria-current={n === weeks ? "page" : undefined}>{`${n} weeks`}</Link>)}</nav></div>;
-  if (!view.rows.length) return <>{header}<div className="panel empty"><div className="empty-icon"><Users size={25} strokeWidth={1.5} /></div><h2>{isLead ? "Add your team first." : "Your sign-in is not linked to a team member."}</h2><p>{isLead ? "Workload compares each person's project hours with the work booked for them." : "Ask your Lead to link your GitHub account to your team member in Settings."}</p>{isLead ? <Link href="/team" className="button primary">Open Team & capacity</Link> : null}</div></>;
+  if (!view.rows.length) return <>{header}<EmptyState icon={Users} title={isLead ? "Add your team first." : "Your sign-in is not linked to a team member."} action={isLead ? <Link href="/team" className="button primary">Open Team & capacity</Link> : null}>{isLead ? "Workload compares each person's project hours with the work booked for them." : "Ask your Lead to link your GitHub account to your team member in Settings."}</EmptyState></>;
   const overdue = view.rows.reduce((s, r) => s + r.overdue.length, 0);
   return <>{header}
     <div className="metrics-strip">
@@ -78,7 +78,7 @@ export function CapacityBoard({ view, weeks, isLead }: { view: CapacityView; wee
       </table>
     </div>
     <div className="capacity-legend" aria-hidden="true"><span><i className="booked" />Approved work</span><span><i className="tentative" />Draft plans</span><span><i className="over" />More than the time available</span></div>
-    <section className="panel" aria-labelledby="breakdown-title" style={{ marginTop: 24 }}>
+    <section className="panel mt-6" aria-labelledby="breakdown-title">
       <div className="panel-heading"><h2 id="breakdown-title">Where the time goes</h2><span className="subtle-label">{shortDate(view.from)} – {shortDate(view.to)}</span></div>
       {view.rows.map((row) => <Breakdown key={row.member.id} row={row} view={view} />)}
     </section>

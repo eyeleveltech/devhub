@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
-import { Button, Message, mutate } from "./ui";
+import { Button, Message, mutate, Field } from "./ui";
 
 type Notes = { text: string; version: number; updatedAt: string | null; updatedBy: string | null };
 const LIMIT = 20_000;
@@ -25,14 +25,14 @@ export function NotesEditor({ title, description, initial, endpoint, canEdit, pl
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save"); } finally { setBusy(false); }
   }
   return <section className="panel panel-pad form-stack notes-panel" aria-label={title}>
-    <div className="section-heading" style={{ marginBottom: 0 }}>
+    <div className="section-heading mb-0">
       <div><h2>{title}</h2><p>{description}</p></div>
       {canEdit && !editing ? <Button size="sm" onClick={() => { setDraft(notes.text); setEditing(true); setSaved(false); }}><Pencil size={14} />{notes.text ? "Edit" : "Write"}</Button> : null}
     </div>
     {error ? <Message error>{error}</Message> : null}
     {saved ? <Message>Saved. Agents read the new version the next time they open this.</Message> : null}
     {editing ? <>
-      <label className="field">{title}<textarea rows={14} value={draft} maxLength={LIMIT} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} autoFocus /><small>{draft.length.toLocaleString("en-IN")} of {LIMIT.toLocaleString("en-IN")} characters. Plain text or Markdown.</small></label>
+      <Field label={title} hint={<>{draft.length.toLocaleString("en-IN")} of {LIMIT.toLocaleString("en-IN")} characters. Plain text or Markdown.</>}><textarea rows={14} value={draft} maxLength={LIMIT} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} autoFocus /></Field>
       <div className="form-foot"><Button variant="primary" onClick={save} busy={busy}>Save</Button><Button variant="quiet" onClick={() => { setEditing(false); setError(""); }} disabled={busy}>Cancel</Button></div>
     </> : notes.text ? <div className="notes-text body-copy">{notes.text}</div> : <p className="subtle-label">{empty}</p>}
     {notes.updatedAt && !editing ? <p className="subtle-label">Last changed {when(notes.updatedAt)}{notes.updatedBy ? ` by ${notes.updatedBy}` : ""}</p> : null}

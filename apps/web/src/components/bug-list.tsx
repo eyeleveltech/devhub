@@ -8,7 +8,7 @@ import { ACTIVE_STATES, bugStateNames, compareBugs, environmentNames, isClosed, 
 import type { Bug } from "@/lib/bugs";
 import { shortDate } from "@/lib/model";
 import { BugForm, type BugFields, type BugPerson, type BugProject } from "./bug-form";
-import { Badge, Button, Dialog, mutate } from "./ui";
+import { Badge, Button, Dialog, mutate, EmptyState, Field } from "./ui";
 
 export const severityTone: Record<Severity, string> = { critical: "danger", high: "warning", medium: "info", low: "neutral" };
 export const stateTone: Record<BugState, string> = { open: "neutral", in_progress: "info", fixed: "warning", verified: "success", wont_fix: "stale" };
@@ -52,10 +52,10 @@ export function BugList({ bugs, projects, members, isLead, viewerMemberId, initi
       <div><div className="metric-label">Fixed, waiting for a check</div><div className="metric-value">{toCheck.length}</div><div className="metric-context">{isLead ? "Verify or reopen" : "A Lead verifies each fix"}</div></div>
     </div>
     <div className="filter-row">
-      <label className="field">Project<select value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-      <label className="field">Show<select value={view} onChange={(e) => setView(e.target.value as View)}>{Object.entries(VIEWS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-      <label className="field">Severity<select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Any</option>{severities.map((s) => <option key={s} value={s}>{severityNames[s]}</option>)}</select></label>
-      <label className="field">Assigned to<select value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Anyone</option>{viewerMemberId ? <option value="me">Me</option> : null}<option value="none">Unassigned</option>{members.filter((m) => m.id !== viewerMemberId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+      <Field label="Project"><select value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></Field>
+      <Field label="Show"><select value={view} onChange={(e) => setView(e.target.value as View)}>{Object.entries(VIEWS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field label="Severity"><select value={severity} onChange={(e) => setSeverity(e.target.value)}><option value="">Any</option>{severities.map((s) => <option key={s} value={s}>{severityNames[s]}</option>)}</select></Field>
+      <Field label="Assigned to"><select value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Anyone</option>{viewerMemberId ? <option value="me">Me</option> : null}<option value="none">Unassigned</option>{members.filter((m) => m.id !== viewerMemberId).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
     </div>
     {shown.length ? <div className="panel">{shown.map((b) => <Link key={b.id} href={`/bugs/${b.id}`} className={`bug-row${isClosed(b.status) ? " closed" : ""}`}>
       <span className="bug-key mono">{b.key}</span>
@@ -63,7 +63,7 @@ export function BugList({ bugs, projects, members, isLead, viewerMemberId, initi
       <span className="bug-meta"><Badge tone={severityTone[b.severity]}>{severityNames[b.severity]}</Badge><Badge tone={stateTone[b.status]}>{bugStateNames[b.status]}</Badge></span>
       <span className="bug-owner subtle-label">{name(b.assigneeId)}</span>
     </Link>)}</div>
-      : <div className="panel empty"><div className="empty-icon"><BugIcon size={25} strokeWidth={1.5} /></div><h2>{bugs.length ? "No bugs match these filters." : "No bugs reported yet."}</h2><p>{bugs.length ? "Change the filters above to see more." : "When something is broken, report it here with the steps to reproduce it, so whoever fixes it can see the problem straight away."}</p></div>}
+      : <EmptyState icon={BugIcon} title={bugs.length ? "No bugs match these filters." : "No bugs reported yet."}>{bugs.length ? "Change the filters above to see more." : "When something is broken, report it here with the steps to reproduce it, so whoever fixes it can see the problem straight away."}</EmptyState>}
     <Dialog open={open} onClose={() => !busy && setOpen(false)} title="Report a bug">{open ? <BugForm projects={projects} members={members} isLead={isLead} viewerMemberId={viewerMemberId} initialProjectId={project || undefined} busy={busy} error={error} onSubmit={report} onCancel={() => setOpen(false)} /> : null}</Dialog>
   </>;
 }

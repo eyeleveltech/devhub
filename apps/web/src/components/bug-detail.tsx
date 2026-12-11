@@ -9,7 +9,7 @@ import type { Bug } from "@/lib/bugs";
 import { platformNames } from "@/lib/model";
 import { BugForm, type BugFields, type BugPerson, type BugProject } from "./bug-form";
 import { severityTone, stateTone } from "./bug-list";
-import { Badge, Button, Dialog, Message, mutate } from "./ui";
+import { Badge, Button, Dialog, Message, mutate, Field } from "./ui";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 type Step = { status: BugState; title: string; label: string; help: string; required: boolean; button: string; variant?: "primary" | "danger" | "secondary" };
@@ -52,9 +52,9 @@ export function BugDetail({ bug, project, members, isLead, viewerMemberId }: { b
 
   return <>
     <nav aria-label="Breadcrumb" className="back-link"><Link href="/bugs">Bugs</Link><span aria-hidden="true">/</span><span aria-current="page">{bug.key}</span></nav>
-    <div className="page-header"><div><p className="page-context"><span className="task-key">{bug.key}</span> · <Link className="text-link" href={`/projects/${project.id}`}>{project.title}</Link></p><h1>{bug.title}</h1><div className="row" style={{ marginTop: 14 }}><Badge tone={severityTone[bug.severity]}>{severityNames[bug.severity]}</Badge><Badge tone={stateTone[bug.status]}>{bugStateNames[bug.status]}</Badge></div></div>
+    <div className="page-header"><div><p className="page-context"><span className="task-key">{bug.key}</span> · <Link className="text-link" href={`/projects/${project.id}`}>{project.title}</Link></p><h1>{bug.title}</h1><div className="row mt-3-5"><Badge tone={severityTone[bug.severity]}>{severityNames[bug.severity]}</Badge><Badge tone={stateTone[bug.status]}>{bugStateNames[bug.status]}</Badge></div></div>
       {(isLead || mine || reporter) && (!closed || isLead) ? <Button onClick={() => { setFormError(""); setEditing(true); }}>Edit details</Button> : null}</div>
-    {error ? <div style={{ marginBottom: 20 }}><Message error>{error}</Message></div> : null}
+    {error ? <div className="mb-5"><Message error>{error}</Message></div> : null}
     {bug.reviewNotes && !closed && bug.status !== "fixed" ? <div className="notice"><TriangleAlert size={18} aria-hidden="true" /><div><strong>Reopened: still to fix</strong>{bug.reviewNotes}</div></div> : null}
     <div className="workspace-grid">
       <div className="stack">
@@ -63,7 +63,7 @@ export function BugDetail({ bug, project, members, isLead, viewerMemberId }: { b
           {bug.pageUrl || bug.screenshotUrl ? <div className="row">{bug.pageUrl ? <a className="button button-small" href={bug.pageUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Open the page</a> : null}{bug.screenshotUrl ? <a className="button button-small" href={bug.screenshotUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />Screenshot or video</a> : null}</div> : null}
         </section>
         {bug.fixNotes || (closed && bug.reviewNotes) ? <section className="panel panel-pad bug-section">{bug.fixNotes ? <><h2>Fix notes</h2><p className="body-copy">{bug.fixNotes}</p></> : null}{closed && bug.reviewNotes ? <><h2>{bug.status === "wont_fix" ? "Why it was closed" : "Lead's note"}</h2><p className="body-copy">{bug.reviewNotes}</p></> : null}</section> : null}
-        <section className="panel panel-pad"><h2 style={{ marginBottom: 8 }}>History</h2>{[...bug.history].reverse().map((h, i) => <div className="activity-row" key={`${h.at}-${i}`}><span className="activity-marker" aria-hidden="true" /><div>{h.message}<time dateTime={h.at}>{when(h.at)} · {h.by}</time></div></div>)}</section>
+        <section className="panel panel-pad"><h2 className="mb-2">History</h2>{[...bug.history].reverse().map((h, i) => <div className="activity-row" key={`${h.at}-${i}`}><span className="activity-marker" aria-hidden="true" /><div>{h.message}<time dateTime={h.at}>{when(h.at)} · {h.by}</time></div></div>)}</section>
       </div>
       <aside className="stack">
         <section className="panel panel-pad stack">
@@ -84,7 +84,7 @@ export function BugDetail({ bug, project, members, isLead, viewerMemberId }: { b
     <Dialog open={editing} onClose={() => !busy && setEditing(false)} title={`Edit ${bug.key}`}>{editing ? <BugForm projects={[project]} members={members} isLead={isLead} viewerMemberId={viewerMemberId} bug={bug} busy={busy} error={formError} onSubmit={(changes: BugFields) => send({ action: "edit", changes }, true)} onCancel={() => setEditing(false)} /> : null}</Dialog>
     <Dialog open={Boolean(step)} onClose={() => !busy && setStep(null)} title={step?.title ?? ""}>{step ? <form onSubmit={confirmStep} className="form-stack">
       {formError ? <Message error>{formError}</Message> : null}
-      <label className="field">{step.label}<textarea name="note" rows={3} maxLength={2000} required={step.required} autoFocus /><small>{step.help}</small></label>
+      <Field label={step.label} hint={step.help}><textarea name="note" rows={3} maxLength={2000} required={step.required} autoFocus /></Field>
       <div className="dialog-actions"><Button type="button" variant="quiet" onClick={() => setStep(null)} disabled={busy}>Cancel</Button><Button type="submit" variant={step.variant ?? "secondary"} busy={busy}>{step.button}</Button></div>
     </form> : null}</Dialog>
   </>;
@@ -92,7 +92,7 @@ export function BugDetail({ bug, project, members, isLead, viewerMemberId }: { b
 
 function AssignControl({ bug, members, isLead, viewerMemberId, busy, onAssign, name }: { bug: Bug; members: BugPerson[]; isLead: boolean; viewerMemberId: string | null; busy: boolean; onAssign: (id: string | null) => void; name: (id: string | null) => string }) {
   if (isClosed(bug.status)) return <p className="subtle-label">Assigned to {name(bug.assigneeId)}</p>;
-  if (isLead) return <label className="field">Assigned to<select value={bug.assigneeId ?? ""} disabled={busy} onChange={(e) => onAssign(e.target.value || null)}><option value="">Unassigned</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>;
+  if (isLead) return <Field label="Assigned to"><select value={bug.assigneeId ?? ""} disabled={busy} onChange={(e) => onAssign(e.target.value || null)}><option value="">Unassigned</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>;
   return <div className="stack-sm"><p className="subtle-label">Assigned to {name(bug.assigneeId)}</p>
     {!bug.assigneeId && viewerMemberId ? <Button variant="quiet" size="sm" disabled={busy} onClick={() => onAssign(viewerMemberId)}>Assign to me</Button> : null}
     {bug.assigneeId === viewerMemberId ? <Button variant="quiet" size="sm" disabled={busy} onClick={() => onAssign(null)}>Give it back</Button> : null}

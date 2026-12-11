@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, Check, Copy, KeyRound, Plus } from "lucide-react";
 import type { AgentKeyView } from "@/lib/agent-key-views";
-import { Badge, Button, Dialog, Message, mutate } from "./ui";
+import { Badge, Button, Dialog, Message, mutate, Field } from "./ui";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 
@@ -74,13 +74,13 @@ export function AgentKeysPanel({ mine, others, origin, local, isLead }: { mine: 
   const close = () => { if (busy) return; setOpen(false); setCreated(null); setError(""); };
 
   if (local) return <section className="panel panel-pad form-stack">
-    <div><h2>Connect an agent on this computer</h2><p className="subtle-label" style={{ marginTop: 6 }}>Sign-in is not set up on this server, so agents connect without a key and act as the local Lead. On the shared server every person uses their own key.</p></div>
+    <div><h2>Connect an agent on this computer</h2><p className="subtle-label mt-1-5">Sign-in is not set up on this server, so agents connect without a key and act as the local Lead. On the shared server every person uses their own key.</p></div>
     <SetupGuide origin={origin} token={null} />
   </section>;
 
   return <>
     <section className="panel panel-pad form-stack" aria-labelledby="keys-title">
-      <div className="section-heading keys-heading" style={{ marginBottom: 0 }}>
+      <div className="section-heading keys-heading mb-0">
         <div><h2 id="keys-title">Your agent keys</h2><p>One key per agent or computer. A key lets that agent act as you, with your permissions. {active} of 5 in use.</p></div>
         <Button variant="primary" onClick={() => { setError(""); setCreated(null); setOpen(true); }} disabled={active >= 5}><Plus size={16} />New key</Button>
       </div>
@@ -89,7 +89,7 @@ export function AgentKeysPanel({ mine, others, origin, local, isLead }: { mine: 
         : <div className="key-empty"><KeyRound size={20} aria-hidden="true" /><p>No keys yet. Create one, paste the setup into Claude Code, Codex or Antigravity, and your agent can read your projects and update your tasks here.</p></div>}
     </section>
     {isLead && others.length ? <section className="panel panel-pad form-stack" aria-labelledby="team-keys-title">
-      <div><h2 id="team-keys-title">Everyone&rsquo;s keys</h2><p className="subtle-label" style={{ marginTop: 6 }}>Revoke a key that is lost, shared, or no longer used. It stops working at once.</p></div>
+      <div><h2 id="team-keys-title">Everyone&rsquo;s keys</h2><p className="subtle-label mt-1-5">Revoke a key that is lost, shared, or no longer used. It stops working at once.</p></div>
       <ul className="key-list">{others.map((k) => <KeyRow key={k.id} k={k} busy={busy} showOwner onRevoke={setConfirm} />)}</ul>
     </section> : null}
 
@@ -101,7 +101,7 @@ export function AgentKeysPanel({ mine, others, origin, local, isLead }: { mine: 
         <div className="dialog-actions"><Button variant="primary" onClick={close}><Check size={16} />Done</Button></div>
       </div> : <form onSubmit={create} className="form-stack">
         {error ? <Message error>{error}</Message> : null}
-        <label className="field">Name<input name="label" required maxLength={60} placeholder="Claude on my laptop" autoFocus /><small>Shows in history next to every change this agent makes, for example &ldquo;Ravi via Claude on my laptop&rdquo;.</small></label>
+        <Field label="Name" hint={<>Shows in history next to every change this agent makes, for example &ldquo;Ravi via Claude on my laptop&rdquo;.</>}><input name="label" required maxLength={60} placeholder="Claude on my laptop" autoFocus /></Field>
         <div className="dialog-actions"><Button type="button" variant="quiet" onClick={close} disabled={busy}>Cancel</Button><Button type="submit" variant="primary" busy={busy}><Bot size={16} />Create key</Button></div>
       </form>}
     </Dialog>

@@ -3959,3 +3959,38 @@ input[type=datetime-local]:focus-within {
     inset: -12px -4px;
   }
 }
+/* Utilities: one-off spacing and type adjustments, on the token scale. Use them instead of inline styles !important; like the inline styles they replace, they win over component rules. */
+.mt-0 { margin-top: 0 !important; }
+.mt-1 { margin-top: var(--space-1) !important; }
+.mt-1-5 { margin-top: var(--space-1-5) !important; }
+.mt-3 { margin-top: var(--space-3) !important; }
+.mt-3-5 { margin-top: var(--space-3-5) !important; }
+.mt-4 { margin-top: var(--space-4) !important; }
+.mt-5 { margin-top: var(--space-5) !important; }
+.mt-6 { margin-top: var(--space-6) !important; }
+.mb-0 { margin-bottom: 0 !important; }
+.mb-2 { margin-bottom: var(--space-2) !important; }
+.mb-4 { margin-bottom: var(--space-4) !important; }
+.mb-5 { margin-bottom: var(--space-5) !important; }
+.mb-6 { margin-bottom: var(--space-6) !important; }
+.mb-8 { margin-bottom: var(--space-8) !important; }
+.ml-2 { margin-left: var(--space-2) !important; }
+.ml-3 { margin-left: var(--space-3) !important; }
+.mr-1-5 { margin-right: var(--space-1-5) !important; }
+.mr-2 { margin-right: var(--space-2) !important; }
+.mr-auto { margin-right: auto !important; }
+.mx-6 { margin-left: var(--space-6) !important; margin-right: var(--space-6) !important; }
+.m-6 { margin: var(--space-6) !important; }
+.p-6 { padding: var(--space-6) !important; }
+.px-6 { padding-left: var(--space-6) !important; padding-right: var(--space-6) !important; }
+.py-3 { padding-top: var(--space-3) !important; padding-bottom: var(--space-3) !important; }
+.pt-4 { padding-top: var(--space-4) !important; }
+.pb-4 { padding-bottom: var(--space-4) !important; }
+.gap-3 { gap: var(--space-3) !important; }
+.wrap { flex-wrap: wrap !important; }
+.items-start { align-items: start !important; }
+.justify-between { justify-content: space-between !important; }
+.grow { flex: 1 !important; min-width: 0 !important; }
+.inline { display: inline !important; }
+.text-title { font-size: var(--text-title) !important; }
+.text-heading { font-size: var(--text-heading) !important; }

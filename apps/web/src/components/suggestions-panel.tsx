@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Bot, Lightbulb, Plus } from "lucide-react";
 import { allDeliverables, allTasks, skills, type Project } from "@/lib/model";
 import type { TaskSuggestion } from "@/lib/task-suggestions";
-import { Badge, Button, Dialog, Message, mutate } from "./ui";
+import { Badge, Button, Dialog, Message, mutate, Field } from "./ui";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const skillNames: Record<string, string> = { lead: "Lead", design: "Design", frontend: "Frontend", backend: "Backend", qa: "QA", any: "Anyone" };
@@ -67,22 +67,22 @@ export function SuggestionsPanel({ project, suggestions, canManage, onProject }:
 
   return <div className="stack">
     <section className="panel">
-      <div className="panel-heading suggestion-panel-heading"><div><h2>Task suggestions</h2><p className="subtle-label" style={{ marginTop: 4 }}>Work the plan does not cover, found by the team or their agents. {canManage ? "Adding one changes the plan the same way a plan revision does." : "The Lead decides whether each one becomes a task."}</p></div>
+      <div className="panel-heading suggestion-panel-heading"><div><h2>Task suggestions</h2><p className="subtle-label mt-1">Work the plan does not cover, found by the team or their agents. {canManage ? "Adding one changes the plan the same way a plan revision does." : "The Lead decides whether each one becomes a task."}</p></div>
         <Button size="sm" onClick={() => open(() => setSuggesting(true))}><Plus size={14} />Suggest a task</Button></div>
-      {notice ? <div style={{ padding: "16px 24px 0" }}><Message>{notice}</Message></div> : null}
-      {error && !suggesting && !accepting && !dismissing ? <div style={{ padding: "16px 24px 0" }}><Message error>{error}</Message></div> : null}
-      {pending.length ? pending.map(row) : <div className="key-empty" style={{ margin: 24 }}><Lightbulb size={20} aria-hidden="true" /><p>Nothing waiting. When someone finds work the plan misses, they or their agent suggest it here{canManage ? ", and you decide whether it becomes a task" : ""}.</p></div>}
+      {notice ? <div className="px-6 pt-4"><Message>{notice}</Message></div> : null}
+      {error && !suggesting && !accepting && !dismissing ? <div className="px-6 pt-4"><Message error>{error}</Message></div> : null}
+      {pending.length ? pending.map(row) : <div className="key-empty m-6"><Lightbulb size={20} aria-hidden="true" /><p>Nothing waiting. When someone finds work the plan misses, they or their agent suggest it here{canManage ? ", and you decide whether it becomes a task" : ""}.</p></div>}
     </section>
     {decided.length ? <section className="panel"><div className="panel-heading"><h2>Decided</h2><Badge>{decided.length}</Badge></div>{decided.slice(0, 20).map(row)}</section> : null}
 
     <Dialog open={suggesting} onClose={() => !busy && setSuggesting(false)} title="Suggest a task">
       <form className="form-stack" onSubmit={suggest}>
         {error ? <Message error>{error}</Message> : null}
-        <label className="field">Title<input name="title" required minLength={3} maxLength={160} placeholder="Add rate limiting to the contact form" autoFocus /></label>
-        <label className="field">What and why<textarea name="why" required minLength={10} maxLength={1800} rows={5} placeholder="What the work is, where you found it, and what happens if it is not done." /></label>
-        <label className="field">Deliverable<select name="deliverableId" defaultValue=""><option value="">Not sure</option>{deliverables.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></label>
-        <div className="field-row"><label className="field">Skill<select name="skill" defaultValue=""><option value="">Not sure</option>{skills.map((s) => <option key={s} value={s}>{skillNames[s]}</option>)}</select></label>
-          <div className="field-row"><label className="field">Low hours<input name="lowHours" type="number" min={0.5} max={160} step={0.5} /></label><label className="field">High hours<input name="highHours" type="number" min={0.5} max={240} step={0.5} /></label></div></div>
+        <Field label="Title"><input name="title" required minLength={3} maxLength={160} placeholder="Add rate limiting to the contact form" autoFocus /></Field>
+        <Field label="What and why"><textarea name="why" required minLength={10} maxLength={1800} rows={5} placeholder="What the work is, where you found it, and what happens if it is not done." /></Field>
+        <Field label="Deliverable"><select name="deliverableId" defaultValue=""><option value="">Not sure</option>{deliverables.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select></Field>
+        <div className="field-row"><Field label="Skill"><select name="skill" defaultValue=""><option value="">Not sure</option>{skills.map((s) => <option key={s} value={s}>{skillNames[s]}</option>)}</select></Field>
+          <div className="field-row"><Field label="Low hours"><input name="lowHours" type="number" min={0.5} max={160} step={0.5} /></Field><Field label="High hours"><input name="highHours" type="number" min={0.5} max={240} step={0.5} /></Field></div></div>
         <div className="dialog-actions"><Button type="button" variant="quiet" disabled={busy} onClick={() => setSuggesting(false)}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>Send to the Lead</Button></div>
       </form>
     </Dialog>
@@ -91,11 +91,11 @@ export function SuggestionsPanel({ project, suggestions, canManage, onProject }:
       {accepting ? <form className="form-stack" onSubmit={accept} key={accepting.id}>
         {error ? <Message error>{error}</Message> : null}
         <Message>{project.status === "draft" ? "The task is added to this draft now and the forecast is recalculated." : "This plan is approved, so the task becomes a plan change. Review its schedule impact and apply it on the Revisions tab."}</Message>
-        <label className="field">Deliverable<select name="deliverableId" required defaultValue={accepting.deliverableId ?? ""}><option value="" disabled>Choose a deliverable</option>{deliverables.map((d) => <option key={d.id} value={d.id} disabled={d.tasks.length >= 12}>{d.title}{d.tasks.length >= 12 ? " (full)" : ""}</option>)}</select></label>
-        <label className="field">Title<input name="title" required minLength={3} maxLength={160} defaultValue={accepting.title} /></label>
-        <label className="field">Description<textarea name="description" required minLength={5} maxLength={1800} rows={5} defaultValue={accepting.why} /></label>
-        <div className="field-row"><label className="field">Skill<select name="skill" defaultValue={accepting.skill ?? "any"}>{skills.map((s) => <option key={s} value={s}>{skillNames[s]}</option>)}</select></label>
-          <div className="field-row"><label className="field">Low hours<input name="lowHours" type="number" required min={0.5} max={160} step={0.5} defaultValue={accepting.lowHours ?? 2} /></label><label className="field">High hours<input name="highHours" type="number" required min={0.5} max={240} step={0.5} defaultValue={accepting.highHours ?? 4} /></label></div></div>
+        <Field label="Deliverable"><select name="deliverableId" required defaultValue={accepting.deliverableId ?? ""}><option value="" disabled>Choose a deliverable</option>{deliverables.map((d) => <option key={d.id} value={d.id} disabled={d.tasks.length >= 12}>{d.title}{d.tasks.length >= 12 ? " (full)" : ""}</option>)}</select></Field>
+        <Field label="Title"><input name="title" required minLength={3} maxLength={160} defaultValue={accepting.title} /></Field>
+        <Field label="Description"><textarea name="description" required minLength={5} maxLength={1800} rows={5} defaultValue={accepting.why} /></Field>
+        <div className="field-row"><Field label="Skill"><select name="skill" defaultValue={accepting.skill ?? "any"}>{skills.map((s) => <option key={s} value={s}>{skillNames[s]}</option>)}</select></Field>
+          <div className="field-row"><Field label="Low hours"><input name="lowHours" type="number" required min={0.5} max={160} step={0.5} defaultValue={accepting.lowHours ?? 2} /></Field><Field label="High hours"><input name="highHours" type="number" required min={0.5} max={240} step={0.5} defaultValue={accepting.highHours ?? 4} /></Field></div></div>
         <div className="dialog-actions"><Button type="button" variant="quiet" disabled={busy} onClick={() => setAccepting(null)}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>{project.status === "draft" ? "Add task" : "Propose plan change"}</Button></div>
       </form> : null}
     </Dialog>
@@ -103,7 +103,7 @@ export function SuggestionsPanel({ project, suggestions, canManage, onProject }:
     <Dialog open={Boolean(dismissing)} onClose={() => !busy && setDismissing(null)} title={dismissing ? `Dismiss ${dismissing.key}?` : "Dismiss"}>
       {dismissing ? <form className="form-stack" onSubmit={dismiss} key={dismissing.id}>
         {error ? <Message error>{error}</Message> : null}
-        <label className="field">Reason (optional)<input name="note" maxLength={500} placeholder="Already covered by DEV-014" /><small>{dismissing.suggestedBy} and their agent see this.</small></label>
+        <Field label="Reason (optional)" hint={<>{dismissing.suggestedBy} and their agent see this.</>}><input name="note" maxLength={500} placeholder="Already covered by DEV-014" /></Field>
         <div className="dialog-actions"><Button type="button" variant="quiet" disabled={busy} onClick={() => setDismissing(null)}>Cancel</Button><Button type="submit" variant="danger" busy={busy}>Dismiss suggestion</Button></div>
       </form> : null}
     </Dialog>
