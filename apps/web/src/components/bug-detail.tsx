@@ -94,7 +94,7 @@ function AssignControl({ bug, members, isLead, viewerMemberId, busy, onAssign, n
   if (isClosed(bug.status)) return <p className="subtle-label">Assigned to {name(bug.assigneeId)}</p>;
   if (isLead) return <label className="field">Assigned to<select value={bug.assigneeId ?? ""} disabled={busy} onChange={(e) => onAssign(e.target.value || null)}><option value="">Unassigned</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>;
   return <div className="stack-sm"><p className="subtle-label">Assigned to {name(bug.assigneeId)}</p>
-    {!bug.assigneeId && viewerMemberId ? <Button variant="quiet" className="button-small" disabled={busy} onClick={() => onAssign(viewerMemberId)}>Assign to me</Button> : null}
-    {bug.assigneeId === viewerMemberId ? <Button variant="quiet" className="button-small" disabled={busy} onClick={() => onAssign(null)}>Give it back</Button> : null}
+    {!bug.assigneeId && viewerMemberId ? <Button variant="quiet" size="sm" disabled={busy} onClick={() => onAssign(viewerMemberId)}>Assign to me</Button> : null}
+    {bug.assigneeId === viewerMemberId ? <Button variant="quiet" size="sm" disabled={busy} onClick={() => onAssign(null)}>Give it back</Button> : null}
   </div>;
 }

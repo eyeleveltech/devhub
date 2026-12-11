@@ -27,7 +27,7 @@ export function NotesEditor({ title, description, initial, endpoint, canEdit, pl
   return <section className="panel panel-pad form-stack notes-panel" aria-label={title}>
     <div className="section-heading" style={{ marginBottom: 0 }}>
       <div><h2>{title}</h2><p>{description}</p></div>
-      {canEdit && !editing ? <Button className="button-small" onClick={() => { setDraft(notes.text); setEditing(true); setSaved(false); }}><Pencil size={14} />{notes.text ? "Edit" : "Write"}</Button> : null}
+      {canEdit && !editing ? <Button size="sm" onClick={() => { setDraft(notes.text); setEditing(true); setSaved(false); }}><Pencil size={14} />{notes.text ? "Edit" : "Write"}</Button> : null}
     </div>
     {error ? <Message error>{error}</Message> : null}
     {saved ? <Message>Saved. Agents read the new version the next time they open this.</Message> : null}

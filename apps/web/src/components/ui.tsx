@@ -3,11 +3,11 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { X, LoaderCircle } from "lucide-react";
 
-export function Button({ variant = "secondary", busy, className = "", children, disabled, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "quiet" | "danger"; busy?: boolean }) {
-  return <button {...props} disabled={disabled || busy} className={`button ${variant} ${className}`} aria-busy={busy || undefined}>{busy ? <LoaderCircle size={16} className="spinner" aria-hidden="true" /> : null}{children}</button>;
+export function Button({ variant = "secondary", size = "md", busy, className = "", children, disabled, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "quiet" | "danger"; size?: "md" | "sm"; busy?: boolean }) {
+  return <button {...props} disabled={disabled || busy} className={["button", variant, size === "sm" ? "button-small" : "", className].filter(Boolean).join(" ")} aria-busy={busy || undefined}>{busy ? <LoaderCircle size={16} className="spinner" aria-hidden="true" /> : null}{children}</button>;
 }
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) {
-  return <span className={`status ${tone}`}><span aria-hidden="true" />{children}</span>;
+  return <span className={`badge ${tone}`}><span aria-hidden="true" />{children}</span>;
 }
 export function Message({ children, error = false }: { children: ReactNode; error?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

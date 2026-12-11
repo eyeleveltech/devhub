@@ -59,8 +59,8 @@ export function SuggestionsPanel({ project, suggestions, canManage, onProject }:
         {s.status !== "pending" ? <p>{s.status === "accepted" ? <Badge tone="success">Accepted</Badge> : <Badge tone="stale">Not added</Badge>} {s.decisionNote}{s.decidedBy ? ` · ${s.decidedBy}` : ""}</p> : null}
       </div>
       {canManage && s.status === "pending" ? <div className="suggestion-actions">
-        <Button variant="primary" className="button-small" disabled={busy} onClick={() => open(() => setAccepting(s))}><Plus size={14} />Add to plan</Button>
-        <Button variant="quiet" className="button-small" disabled={busy} onClick={() => open(() => setDismissing(s))}>Dismiss</Button>
+        <Button variant="primary" size="sm" disabled={busy} onClick={() => open(() => setAccepting(s))}><Plus size={14} />Add to plan</Button>
+        <Button variant="quiet" size="sm" disabled={busy} onClick={() => open(() => setDismissing(s))}>Dismiss</Button>
       </div> : null}
     </article>;
   };
@@ -68,7 +68,7 @@ export function SuggestionsPanel({ project, suggestions, canManage, onProject }:
   return <div className="stack">
     <section className="panel">
       <div className="panel-heading suggestion-panel-heading"><div><h2>Task suggestions</h2><p className="subtle-label" style={{ marginTop: 4 }}>Work the plan does not cover, found by the team or their agents. {canManage ? "Adding one changes the plan the same way a plan revision does." : "The Lead decides whether each one becomes a task."}</p></div>
-        <Button className="button-small" onClick={() => open(() => setSuggesting(true))}><Plus size={14} />Suggest a task</Button></div>
+        <Button size="sm" onClick={() => open(() => setSuggesting(true))}><Plus size={14} />Suggest a task</Button></div>
       {notice ? <div style={{ padding: "16px 24px 0" }}><Message>{notice}</Message></div> : null}
       {error && !suggesting && !accepting && !dismissing ? <div style={{ padding: "16px 24px 0" }}><Message error>{error}</Message></div> : null}
       {pending.length ? pending.map(row) : <div className="key-empty" style={{ margin: 24 }}><Lightbulb size={20} aria-hidden="true" /><p>Nothing waiting. When someone finds work the plan misses, they or their agent suggest it here{canManage ? ", and you decide whether it becomes a task" : ""}.</p></div>}

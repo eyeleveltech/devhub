@@ -15,7 +15,7 @@ function PlanError({ message }: { message: string }) {
   const prompt = `Dev Hub rejected the plan file you made. Fix every problem below, run the bundled validator, and return the complete corrected dev-hub-plan.json:
 
 ${message}`;
-  return <div className="stack-sm"><Message error>{message}</Message>{fixable ? <div className="row" style={{ gap: 12, flexWrap: "wrap" }}><Button type="button" className="button-small" onClick={async () => { try { await navigator.clipboard.writeText(prompt); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* Clipboard blocked: the text above can be selected. */ } }}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy for your AI chat"}</Button><span className="subtle-label">Paste it into the chat that made the plan, then upload the corrected file.</span></div> : null}</div>;
+  return <div className="stack-sm"><Message error>{message}</Message>{fixable ? <div className="row" style={{ gap: 12, flexWrap: "wrap" }}><Button type="button" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(prompt); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* Clipboard blocked: the text above can be selected. */ } }}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy for your AI chat"}</Button><span className="subtle-label">Paste it into the chat that made the plan, then upload the corrected file.</span></div> : null}</div>;
 }
 
 export function PlanImportForm({ memberCount }: { memberCount: number }) {

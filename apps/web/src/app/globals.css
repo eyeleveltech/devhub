@@ -76,7 +76,7 @@ small {
 .muted {
   color: var(--fg-muted);
 }
-.secondary {
+.text-secondary {
   color: var(--fg-secondary);
 }
 .mono {
@@ -428,23 +428,23 @@ small {
   color: var(--fg);
   margin-bottom: 3px;
 }
-.status>span {
+.badge>span {
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--fg-muted);
   width: 6px;
   height: 6px;
 }
-.status.success>span {
+.badge.success>span {
   background: var(--success);
 }
-.status.warning>span {
+.badge.warning>span {
   background: var(--warning);
 }
-.status.danger>span {
+.badge.danger>span {
   background: var(--danger);
 }
-.status.info>span {
+.badge.info>span {
   background: var(--info);
 }
 .metrics-strip {
@@ -817,7 +817,7 @@ input[type=radio] {
   border-bottom: 0;
   padding-bottom: 0;
 }
-.assumptions .status {
+.assumptions .badge {
   margin-top: 6px;
 }
 .timeline-row {
@@ -1587,7 +1587,7 @@ html[data-input=pointer] dialog[open] {
 .import-links {
   margin: 8px 16px;
 }
-.import-feature summary .status {
+.import-feature summary .badge {
   flex-shrink: 0;
 }
 input[type=file]::file-selector-button {
@@ -1648,40 +1648,40 @@ input[type=file]::file-selector-button {
 }
 
 /* Status tones: tint the whole badge, not just the dot, so states are distinguishable at a glance. */
-.status.success {
+.badge.success {
   background: var(--success-bg);
   color: var(--success);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.warning {
+.badge.warning {
   background: var(--warning-bg);
   color: var(--warning);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.danger {
+.badge.danger {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.info {
+.badge.info {
   background: var(--info-bg);
   color: var(--info);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.stale {
+.badge.stale {
   background: var(--stale-bg);
   color: var(--stale);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.draft {
+.badge.draft {
   background: var(--draft-bg);
   color: var(--draft);
   border-color: color-mix(in srgb,currentColor 24%,transparent);
 }
-.status.stale>span {
+.badge.stale>span {
   background: var(--stale);
 }
-.status.draft>span {
+.badge.draft>span {
   background: var(--draft);
 }
 .task-date.late,
@@ -2355,7 +2355,7 @@ input[type=file]::file-selector-button {
 .bug-row.closed {
   color: var(--fg-muted);
 }
-.bug-row.closed .status {
+.bug-row.closed .badge {
   opacity: .75;
 }
 .bug-key {
@@ -2706,7 +2706,7 @@ input[type=file]::file-selector-button {
   color: var(--on-highlight);
 }
 /* Type: page headings follow the 28px manual size and stay above the tracking floor. */
-.page-header>.status {
+.page-header>.badge {
   margin-top: 8px;
   flex-shrink: 0;
 }
@@ -2993,7 +2993,7 @@ input[type=file]::file-selector-button {
   white-space: nowrap;
 }
 /* Project list rows. */
-.project-row .status {
+.project-row .badge {
   margin-top: 10px;
 }
 .project-row p {
@@ -3009,7 +3009,7 @@ input[type=file]::file-selector-button {
 .panel-pad h2 {
   font-size: 14px;
 }
-.task-row .status {
+.task-row .badge {
   width: fit-content;
   justify-self: end;
   max-width: 100%;
@@ -3299,10 +3299,7 @@ kbd {
   color: var(--danger);
   border-color: color-mix(in srgb,var(--danger) 35%,var(--border));
 }
-.button-small,
-.deliverable-heading .button,
-.review-row .button,
-.project-row .button {
+.button-small {
   min-height: 28px;
   padding: 0 10px;
   font-size: 12px;
@@ -3386,7 +3383,7 @@ select {
 .tab-button.active::after {
   background: var(--accent);
 }
-.status {
+.badge {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
@@ -3943,9 +3940,6 @@ input[type=datetime-local]:focus-within {
   textarea,
   .button,
   .button-small,
-  .deliverable-heading .button,
-  .review-row .button,
-  .project-row .button,
   .segmented a,
   .segmented button {
     min-height: 44px;

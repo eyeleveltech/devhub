@@ -22,7 +22,7 @@ export function setupSnippets(origin: string, token: string | null) {
 export function CopyBlock({ code, label }: { code: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return <div className="code-block"><pre><code>{code}</code></pre>
-    <Button variant="quiet" className="button-small code-copy" aria-label={`Copy ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* Clipboard blocked: the text can still be selected. */ } }}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy"}</Button>
+    <Button variant="quiet" size="sm" className="code-copy" aria-label={`Copy ${label}`} onClick={async () => { try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* Clipboard blocked: the text can still be selected. */ } }}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy"}</Button>
   </div>;
 }
 
@@ -47,7 +47,7 @@ function KeyRow({ k, onRevoke, busy, showOwner }: { k: AgentKeyView; onRevoke: (
     </div>
     <div className="key-side">
       {k.revokedAt ? <Badge tone="stale">Revoked</Badge> : k.unused ? <Badge tone="warning">Unused 90+ days</Badge> : <Badge tone="success">Active</Badge>}
-      {!k.revokedAt ? <Button variant="danger" className="button-small" disabled={busy} onClick={() => onRevoke(k)}>Revoke</Button> : null}
+      {!k.revokedAt ? <Button variant="danger" size="sm" disabled={busy} onClick={() => onRevoke(k)}>Revoke</Button> : null}
     </div>
   </li>;
 }
