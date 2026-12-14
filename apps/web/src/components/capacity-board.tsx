@@ -4,6 +4,8 @@ import { HORIZONS, type CapacityView, type MemberLoad, type WeekColumn, type Wee
 import { shortDate } from "@/lib/model";
 import { Badge } from "./ui";
 import { EmptyState } from "./empty-state";
+import { OverdueTriage } from "./overdue-triage";
+import type { OverdueTask } from "@/lib/overdue";
 
 const h = (value: number) => `${Number(value.toFixed(1))} h`;
 const percent = (part: number, whole: number) => whole > 0 ? Math.round(part / whole * 100) : 0;
@@ -56,7 +58,7 @@ function Breakdown({ row, view }: { row: MemberLoad; view: CapacityView }) {
 }
 
 /** Week-by-week workload: who has room for new work and who is overbooked. */
-export function CapacityBoard({ view, weeks, isLead }: { view: CapacityView; weeks: number; isLead: boolean }) {
+export function CapacityBoard({ view, weeks, isLead, triage = [], today }: { view: CapacityView; weeks: number; isLead: boolean; triage?: OverdueTask[]; today: string }) {
   const free = Math.max(0, view.available - view.booked);
   const header = <div className="page-header"><div><h1>Workload</h1><p>{isLead ? "Who has room for new work and who is overbooked, week by week." : "Your booked work and free time, week by week."} Approved plans count as booked. Draft plans show what approving them would add. Leave, company holidays and the office calendar are already taken out.</p></div>
     <nav className="segmented" aria-label="Period">{HORIZONS.map((n) => <Link key={n} href={`/workload?weeks=${n}`} className={n === weeks ? "active" : undefined} aria-current={n === weeks ? "page" : undefined}>{`${n} weeks`}</Link>)}</nav></div>;
@@ -68,7 +70,7 @@ export function CapacityBoard({ view, weeks, isLead }: { view: CapacityView; wee
       <div><div className="metric-label">Booked by approved plans</div><div className="metric-value">{percent(view.booked, view.available)}%</div><div className="metric-context">{h(view.booked)}{view.tentative ? ` · +${h(view.tentative)} in draft plans` : ""}</div></div>
       <div><div className="metric-label">Free for new work</div><div className="metric-value">{h(free)}</div><div className="metric-context">{view.overbooked ? <span className="late-text">{view.overbooked} {view.overbooked === 1 ? "person" : "people"} overbooked</span> : "No one is overbooked"}</div></div>
     </div>
-    {view.overbooked || overdue ? <div className="notice"><TriangleAlert size={18} aria-hidden="true" /><div><strong>{view.overbooked ? "Some weeks have more approved work than time" : "Some work is past its due date"}</strong>{view.overbooked ? "This usually follows leave or a change to someone's hours after a plan was approved. Approved plans don't move on their own: ask a teammate to cover, or update the plan through a revision. " : ""}{overdue ? `${overdue} unfinished ${overdue === 1 ? "task is" : "tasks are"} past due and not counted in the weeks below.` : ""}</div></div> : null}
+    {view.overbooked || overdue ? <div className="notice"><TriangleAlert size={18} aria-hidden="true" /><div><strong>{view.overbooked ? "Some weeks have more approved work than time" : "Some work is past its due date"}</strong>{view.overbooked ? "This usually follows leave or a change to someone's hours after a plan was approved. Approved plans don't move on their own: ask a teammate to cover, or update the plan through a revision. " : ""}{overdue ? `${overdue} unfinished ${overdue === 1 ? "task is" : "tasks are"} past due and not counted in the weeks below.` : ""}{triage.length ? <> <a className="text-link" href="#overdue-title">Book overdue work again</a></> : null}</div></div> : null}
     <div className="panel capacity-scroll" role="region" aria-label="Workload by week" tabIndex={0}>
       <table className="capacity-table" style={{ minWidth: 170 + view.weeks.length * 130 }}>
         <thead><tr><th scope="col">Person</th>{view.weeks.map((w, i) => <th scope="col" key={w.start}>{weekLabel(w, i)}<span>{shortDate(w.from)} – {shortDate(w.end)}</span>{w.holidays.map((x) => <span key={x.date} className="capacity-holiday"><CalendarClock size={12} aria-hidden="true" />{x.name}</span>)}</th>)}</tr></thead>
@@ -79,6 +81,8 @@ export function CapacityBoard({ view, weeks, isLead }: { view: CapacityView; wee
       </table>
     </div>
     <div className="capacity-legend" aria-hidden="true"><span><i className="booked" />Approved work</span><span><i className="tentative" />Draft plans</span><span><i className="over" />More than the time available</span></div>
+    {/* Always mounted for a Lead, so its confirmation survives the refresh that empties the list. */}
+    {isLead ? <OverdueTriage tasks={triage} today={today} /> : null}
     <section className="panel mt-6" aria-labelledby="breakdown-title">
       <div className="panel-heading"><h2 id="breakdown-title">Where the time goes</h2><span className="subtle-label">{shortDate(view.from)} – {shortDate(view.to)}</span></div>
       {view.rows.map((row) => <Breakdown key={row.member.id} row={row} view={view} />)}

@@ -10,6 +10,7 @@ import type { ProjectUpdate, WorkspaceStore } from "./store";
 import { repoInstructions } from "./repo-instructions";
 import type { TaskSuggestion } from "./task-suggestions";
 import { AppError, applyAction } from "./workflow";
+import { overdueTasks, type RebookResult } from "./overdue";
 
 /**
  * What an AI agent can do in Dev Hub, acting as one person through their key. Every change goes through the
@@ -567,6 +568,44 @@ const TOOLS: Tool[] = [
     },
   }),
   tool({
+    name: "rebook_overdue_tasks", leadOnly: true,
+    description: "Book overdue Ready or In progress tasks again, across projects, in one change. Leave tasks out to take every overdue task (optionally only one owner's). Each is booked on its owner from today, finishing by dueDate if given, and the work waiting on it moves with it; projects with the oldest work are booked first so they get the earliest free hours. Work waiting for review is listed but never moved. Call it first without confirm: that changes nothing and shows every task that would move and each project's new forecast. Show that to the person, and call again with the same values and confirm: true only after they agree.",
+    input: z.strictObject({
+      tasks: z.array(z.strictObject({ projectId, taskKey })).min(1).max(200).optional().describe("The overdue tasks to book again. Leave it out for every overdue task."),
+      owner: person.optional().describe("Only this person's overdue tasks. A team member's name or id."),
+      dueDate: isoDate.optional().describe("Finish every chosen task by this date, YYYY-MM-DD, today or later. Leave it out to finish each as soon as its owner's hours allow."),
+      confirm: z.boolean().default(false).describe("false (the default) previews the change; true makes it, after the person has seen the preview and agreed."),
+    }),
+    run: (ctx, a) => {
+      const members = ctx.store.members(); const projects = ctx.store.projects().filter((p) => canReadProject(ctx.caller.viewer, p));
+      const owner = a.owner ? findMember(members, a.owner) : null;
+      const overdue = overdueTasks(projects, members).filter((t) => !owner || t.ownerId === owner.id);
+      let chosen = overdue;
+      if (a.tasks) {
+        chosen = a.tasks.map((wanted) => {
+          const project = readable(ctx, wanted.projectId); const task = findTask(project, wanted.taskKey);
+          const hit = overdue.find((t) => t.projectId === project.id && t.taskId === task.id);
+          if (!hit) throw new AppError(`${task.key} in ${project.title} is not overdue${owner ? ` for ${owner.name}` : ""}. To move a task that is not late, use set_task_due_date.`);
+          return hit;
+        });
+      }
+      const skipped = chosen.filter((t) => t.locked).map((t) => ({ project: t.projectTitle, key: t.key, title: t.title, owner: t.ownerName, reason: t.locked }));
+      const movable = chosen.filter((t) => !t.locked);
+      if (!movable.length) throw new AppError(skipped.length ? "Every chosen overdue task is waiting for review, so none can be booked again. Accept them or send them back first." : `Nothing is overdue${owner ? ` for ${owner.name}` : ""}.`);
+      const groups = [...new Set(movable.map((t) => t.projectId))].map((id) => ({ projectId: id, version: movable.find((t) => t.projectId === id)!.projectVersion, taskIds: movable.filter((t) => t.projectId === id).map((t) => t.taskId) }));
+      const dueDate = a.dueDate ?? "";
+      const view = (r: RebookResult) => ({ project: r.project.title, projectId: r.project.id, summary: r.message, moves: r.moves, forecast: r.forecast });
+      if (a.confirm) {
+        const done = change(ctx, "rebook_overdue_tasks", (rs: RebookResult[]) => `Booked ${movable.length} overdue task${movable.length === 1 ? "" : "s"} again in ${rs.length} project${rs.length === 1 ? "" : "s"}`, () => ctx.store.rebook(groups, dueDate, actorLabel(ctx.caller)));
+        return { ok: true, projects: done.map(view), skipped };
+      }
+      return {
+        preview: true, changed: false, projects: ctx.store.previewRebook(groups, dueDate).map(view), skipped,
+        next: "Nothing has changed yet. Show this to the person; if they agree, call rebook_overdue_tasks again with the same values and confirm: true.",
+      };
+    },
+  }),
+  tool({
     name: "set_project_notes", leadOnly: true, description: "Replace the project's notes: rules, stack, conventions and decisions every agent must follow. Pass the version from get_project.",
     input: z.strictObject({ projectId, text: z.string(), version: z.number().int().nonnegative() }),
     run: (ctx, a) => { const project = readable(ctx, a.projectId); const notes = change(ctx, "set_project_notes", () => `Updated notes on "${project.title}"`, () => ctx.store.saveProjectNotes(project.id, a.text, a.version, actorLabel(ctx.caller))); return { ok: true, version: notes.version }; },
@@ -620,7 +659,7 @@ export function agentInstructions(caller: Pick<AgentCaller, "name" | "viewer">) 
     lead ? `Work submitted for review is listed on the Reviews page. Review it only when ${caller.name} asks you to: read the task (get_task), check the notes and evidence link against the deliverable's acceptance checks, then accept it (accept_task) or send it back (request_changes), always with feedback saying what you checked. Never accept work you have not checked. You cannot accept ${caller.name}'s own work (tasks they own, help on or submitted): another Lead reviews it, or ${caller.name} accepts it in the browser.` : "A Lead checks the work and accepts it or asks for changes; you cannot mark work done.",
     "If you are blocked, record why with update_task (blocker). If you find a defect outside your task, report it with report_bug. To say where a project stands, post a short status update (post_update) instead of rewriting the project notes.",
     "If you find work the plan does not cover, do not do it unasked: call suggest_task. A Lead decides whether it becomes a task.",
-    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team (list_suggestions) are accepted into the plan or dismissed with decide_suggestion, only when the Lead asks; on an approved plan an accepted suggestion becomes a plan change the Lead applies in the browser. To move a task's due date, call set_task_due_date without confirm, show the person what would move, and confirm only after they agree." : "",
+    lead ? "To add a plan, call get_plan_format first and follow it exactly, then add_plan. The plan arrives as a draft for the Lead to approve in the browser. To change an existing plan, call export_plan, edit it keeping every id, and send it with propose_plan_change. Task suggestions from the team (list_suggestions) are accepted into the plan or dismissed with decide_suggestion, only when the Lead asks; on an approved plan an accepted suggestion becomes a plan change the Lead applies in the browser. To move a task's due date, call set_task_due_date without confirm, show the person what would move, and confirm only after they agree; for several overdue tasks at once, use rebook_overdue_tasks the same way." : "",
     "Dev Hub explains every refusal in plain words: tell the person what it said rather than trying other ways around it.",
   ].filter(Boolean).join("\n");
 }

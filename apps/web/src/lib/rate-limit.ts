@@ -26,6 +26,8 @@ export const LIMITS = {
   bugs: { limit: 60, windowMs: 60_000 },
   /** Project notes and team rules edits. */
   notes: { limit: 30, windowMs: 60_000 },
+  /** Booking overdue work again reschedules whole projects. */
+  rebook: { limit: 30, windowMs: 60_000 },
   /** Calls from one agent key. */
   agent: { limit: 120, windowMs: 60_000 },
   /** Plans added or revised by one agent key; each one validates and schedules a whole plan. */

@@ -12,6 +12,7 @@ import { calendarInput, DEFAULT_CALENDAR, fullTimeWeeklyHours, leaveInput, type 
 import { applyBugAction, bugAction, bugInput, MAX_BUGS, newBug, type Bug, type BugActor, type BugContext } from "./bugs";
 import { withPlanDocument } from "./plan-from-project";
 import { MAX_PENDING_PER_PERSON, MAX_PENDING_PER_PROJECT, MAX_SUGGESTIONS, suggestionDecision, suggestionInput, type TaskSuggestion } from "./task-suggestions";
+import { rebookAcross, type RebookGroup } from "./overdue";
 
 /** Approved work booked on a day someone is now away. Approved plans are not moved automatically. */
 export type LeaveConflict = { projectId: string; projectTitle: string; taskKey: string; taskTitle: string; dates: string[]; hours: number };
@@ -378,6 +379,15 @@ export class WorkspaceStore {
       const { project, message } = applyAction(this.project(id), action, this.members(), this.projects().filter((p) => p.id !== id), this.availability(), actorMemberId);
       return this.persist(project, actor ? `${message} · by ${actor}` : message);
     });
+  }
+  /** What booking the chosen overdue work again would change, without saving anything. */
+  previewRebook(groups: RebookGroup[], dueDate: string) {
+    return rebookAcross(this.projects(), groups, dueDate, this.members(), this.availability());
+  }
+  /** Books the chosen work again across projects as one change: every project is saved, each with its own history line, or none is. */
+  rebook(groups: RebookGroup[], dueDate: string, actor?: string) {
+    return this.transaction(() => rebookAcross(this.projects(), groups, dueDate, this.members(), this.availability())
+      .map((r) => ({ ...r, project: this.persist(r.project, actor ? `${r.message} · by ${actor}` : r.message) })));
   }
   updateRepository(id: string, expectedVersion: number, result: Repository): Project {
     return this.transaction(() => {
