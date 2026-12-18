@@ -71,7 +71,7 @@ export type PlanContent = z.infer<typeof contentSchema>;
 export type Skill = typeof skills[number];
 export type TaskState = typeof states[number];
 export type Allocation = { date: string; hours: number; memberId: string };
-export const codeEvidenceSchema=z.strictObject({url:z.string().max(400),repositoryUrl:z.string().max(240),kind:z.enum(["issue","pull"]),number:z.number().int().positive(),title:z.string().max(1000).optional(),state:z.string().max(30).optional(),headSha:z.string().max(64).optional(),checkSummary:z.string().max(100).optional(),syncedAt:z.string().datetime().optional(),error:z.string().max(1000).optional()});
+export const codeEvidenceSchema=z.strictObject({url:z.string().max(400),repositoryUrl:z.string().max(240),kind:z.enum(["issue","pull"]),number:z.number().int().positive(),title:z.string().max(1000).optional(),state:z.string().max(30).optional(),draft:z.boolean().optional(),headSha:z.string().max(64).optional(),checkSummary:z.string().max(100).optional(),syncedAt:z.string().datetime().optional(),error:z.string().max(1000).optional()});
 export type CodeEvidence=z.infer<typeof codeEvidenceSchema>;
 export type Task = z.infer<typeof taskContent> & {
   codeLink?: CodeEvidence;

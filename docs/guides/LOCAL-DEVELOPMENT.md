@@ -21,7 +21,7 @@ For normal use, double-click `START-DEV-HUB.cmd` at the repository root; it buil
 2. Open **Plan project > Upload plan**. Download the planning format, give it to your AI chat (ChatGPT, Claude or similar) and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
 3. Generate a draft. Without team capacity or a start date the plan remains undated.
 4. Inspect milestones and tasks; adjust estimates, titles and suggested owners. Review assumptions and the forecast. Approve the plan explicitly.
-5. Use **My Work** to start tasks, add evidence and submit for review. Accept tasks: accepting the last task of a deliverable accepts the deliverable and counts its checks as met, and a milestone completes when all its deliverables are accepted and the milestones it waits on are complete. Reopening a task undoes both.
+5. Use **My Work** to start tasks, add evidence and submit for review, or let GitHub do it (see below). Accept tasks: accepting the last task of a deliverable accepts the deliverable and counts its checks as met, and a milestone completes when all its deliverables are accepted and the milestones it waits on are complete. Reopening a task undoes both.
 
 ## Selected stack
 
@@ -66,6 +66,8 @@ No API key is required for the local planning engine. AI generation has not been
 ### GitHub
 
 Add an HTTPS GitHub repository URL in a project. **Refresh GitHub** reads the repository's default branch and up to 30 open PRs. Public access is subject to GitHub rate limits. Private repos require a server-side `GITHUB_TOKEN` with the needed read access. Failures preserve previous data and show the error and last successful sync.
+
+**GitHub moves the work.** With `GITHUB_TOKEN` set, Dev Hub checks each active project's repositories every 5 minutes; **Refresh GitHub** on a project checks at once. A pull request whose title or branch names a task key (`DEV-012: Login`, `dev-12-login`) is linked to that task. Opening it starts the task, and marking it ready for review or merging it submits the task for review, with the pull request as evidence and its author as the submitter. Dev Hub reacts only to a change it has not recorded, so a Lead's change request is not undone by the next check. Pull requests last updated before the first check, closed pull requests, and repositories connected to more than one project are left alone. A move the usual rules refuse, such as starting a task whose dependencies are unfinished, is skipped and named in the project history. Set `DEV_HUB_GITHUB_SYNC=0` to turn the checks off. The token needs read access to Metadata, Pull requests, Issues, Checks and Commit statuses.
 
 No webhooks, source analysis, deploy ingestion, automated PR checks, automatic task linking or repository writes are enabled in this slice. GitHub activity never automatically accepts tasks or deliverables. Flowzen sign-in and business-record integration are not yet connected; no unverified Flowzen code was copied.
 

@@ -13,8 +13,12 @@ import { applyBugAction, bugAction, bugInput, MAX_BUGS, newBug, type Bug, type B
 import { withPlanDocument } from "./plan-from-project";
 import { MAX_PENDING_PER_PERSON, MAX_PENDING_PER_PROJECT, MAX_SUGGESTIONS, suggestionDecision, suggestionInput, type TaskSuggestion } from "./task-suggestions";
 import { rebookAcross, type RebookGroup } from "./overdue";
+import { linkFor, type GithubMove } from "./github-sync";
 
 /** Approved work booked on a day someone is now away. Approved plans are not moved automatically. */
+/** GitHub moving work: the first check (older pull requests are left alone), the last check and its last problem. */
+export type GithubSyncState = { since: string | null; lastRunAt: string | null; lastError: string | null };
+
 export type LeaveConflict = { projectId: string; projectTitle: string; taskKey: string; taskTitle: string; dates: string[]; hours: number };
 
 /** Notes kept as one Markdown text with an edit version, for project notes and the team rules. */
@@ -399,6 +403,54 @@ export class WorkspaceStore {
     });
   }
   updateCodeEvidence(id:string,expectedVersion:number,taskId:string,result:CodeEvidence){return this.transaction(()=>{const project=this.project(id),task=allTasks(project.plan).find(t=>t.id===taskId);if(project.version!==expectedVersion||!task||task.codeLink?.url!==result.url)throw new AppError("The task changed during refresh. Refresh and retry.",409);task.codeLink=result;return this.persist(project,result.error?"GitHub task evidence refresh failed; previous successful data retained":"GitHub task evidence refreshed; task acceptance unchanged");});}
+  /** When GitHub started moving work, when it last checked, and what went wrong last. */
+  githubSync(): GithubSyncState {
+    const row = this.db.prepare("SELECT document FROM workspace_settings WHERE key='githubSync'").get() as { document: string } | undefined;
+    return row ? JSON.parse(row.document) : { since: null, lastRunAt: null, lastError: null };
+  }
+  setGithubSync(next: GithubSyncState) {
+    this.db.prepare("INSERT INTO workspace_settings(key, document) VALUES ('githubSync', ?) ON CONFLICT(key) DO UPDATE SET document=excluded.document").run(JSON.stringify(next));
+  }
+  /**
+   * Applies what GitHub showed: links each pull request, then starts and submits tasks through the same
+   * rules as a person would. A move the rules refuse is left out and named in the history line.
+   * Saves nothing when nothing changed.
+   */
+  applyGithubMoves(id: string, moves: GithubMove[], memberForLogin: (login: string | null) => string | null): Project | null {
+    if (!moves.length) return null;
+    return this.asAgent("GitHub", () => this.transaction(() => {
+      let project = this.project(id);
+      if (project.archivedAt || project.status !== "active") return null;
+      const lines: string[] = [];
+      for (const move of moves) {
+        const task = allTasks(project.plan).find((t) => t.id === move.taskId);
+        if (!task || task.codeLink && !(task.codeLink.kind === "pull" && task.codeLink.number === move.pull.number)) continue;
+        const pr = `PR #${move.pull.number}`; const fresh = !task.codeLink;
+        task.codeLink = { ...linkFor(task, move.pull), ...(move.checks ? { checkSummary: move.checks } : {}) };
+        const done: string[] = fresh ? [`linked ${pr}`] : [];
+        const author = memberForLogin(move.pull.author) ?? task.ownerId;
+        const step = (status: "in_progress" | "in_review") => {
+          const current = allTasks(project.plan).find((t) => t.id === move.taskId)!;
+          const evidenceUrl = current.evidenceUrl || move.pull.url.slice(0, 1000);
+          const notes = current.notes || `${pr}: ${move.pull.title}`.slice(0, 2000);
+          project = applyAction(project, { action: "task", version: project.version, taskId: current.id, status, evidenceUrl: status === "in_review" ? evidenceUrl : current.evidenceUrl, notes: status === "in_review" ? notes : current.notes, blocker: current.blocker }, this.members(), this.projects().filter((p) => p.id !== id), this.availability(), author).project;
+        };
+        try {
+          if (move.start) { step("in_progress"); done.push("work started"); }
+          const now = allTasks(project.plan).find((t) => t.id === move.taskId)!;
+          if (move.submit && now.blocker) done.push("not submitted: it has a blocker");
+          else if (move.submit) { step("in_review"); done.push("submitted for review"); }
+        } catch (error) {
+          if (!(error instanceof AppError)) throw error;
+          done.push(`not moved: ${error.message}`);
+        }
+        if (!done.length) done.push(`${pr} is ${move.pull.state === "ready" ? "ready for review" : move.pull.state}`);
+        lines.push(`${task.key} ${done.join(", ")}`);
+      }
+      if (!lines.length) return null;
+      return this.persist(project, `GitHub: ${lines.join("; ")}`);
+    }));
+  }
   bugs(): Bug[] {
     return (this.db.prepare("SELECT document FROM bugs ORDER BY number DESC").all() as { document: string }[]).map((r) => JSON.parse(r.document));
   }

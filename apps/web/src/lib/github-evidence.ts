@@ -9,11 +9,11 @@ export async function syncCodeEvidence(current:CodeEvidence,fetcher:typeof fetch
   try{
     const response=await get(`https://api.github.com/repos${repo}/${current.kind==="pull"?"pulls":"issues"}/${current.number}`);
     if(!response.ok)return {...current,error:response.status===404?"GitHub work is unavailable. Check repository read access.":"GitHub refresh failed or was rate limited. Previous evidence is retained."};
-    const issue=z.object({title:z.string().max(1000),state:z.string(),head:z.object({sha:z.string().regex(/^[a-f0-9]{40,64}$/)}).optional(),merged:z.boolean().optional()}).parse(await response.json());
+    const issue=z.object({title:z.string().max(1000),state:z.string(),head:z.object({sha:z.string().regex(/^[a-f0-9]{40,64}$/)}).optional(),merged:z.boolean().optional(),draft:z.boolean().optional()}).parse(await response.json());
     if(current.kind==="issue")return {...current,title:issue.title,state:issue.state,checkSummary:"Not applicable",syncedAt:new Date().toISOString(),error:undefined};
     if(!issue.head)return {...current,error:"GitHub returned incomplete pull request evidence. Previous data is retained."};
     const [runsResponse,statusResponse]=await Promise.all([get(`https://api.github.com/repos${repo}/commits/${issue.head.sha}/check-runs?per_page=100`),get(`https://api.github.com/repos${repo}/commits/${issue.head.sha}/status`)]);
-    const partial={...current,title:issue.title,state:issue.merged?"merged":issue.state,headSha:issue.head.sha};
+    const partial={...current,title:issue.title,state:issue.merged?"merged":issue.state,draft:issue.draft??false,headSha:issue.head.sha};
     if(!runsResponse.ok||!statusResponse.ok)return {...partial,checkSummary:"Unavailable",error:"Pull request retrieved, but check access failed. No passing result is claimed."};
     const runs=z.object({total_count:z.number(),check_runs:z.array(z.object({status:z.string(),conclusion:z.string().nullable()}))}).parse(await runsResponse.json());
     const status=z.object({state:z.string(),total_count:z.number()}).parse(await statusResponse.json());
