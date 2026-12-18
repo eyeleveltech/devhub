@@ -124,7 +124,7 @@ const importedPage = await fetch(`${base}/projects/${imported.id}`).then((r) => 
   assert.match(await fetch(`${base}/bugs/00000000-0000-4000-8000-000000000000`).then((r) => r.text()), /That bug is not here/);
   await call(`/api/bugs/${bug.id}`, { action: "status", version: fixed.version, status: "verified" }, "PATCH");
 }
-assert.match(plannerHtml, /Upload plan/); assert.match(plannerHtml, /Download planning kit/);
+assert.match(plannerHtml, /Upload plan/); assert.match(plannerHtml, /More options/); assert.match(plannerHtml, /Download planning kit/);
 const badOriginImport = await fetch(`${base}/api/plan-import`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://attacker.example" }, body: JSON.stringify(importPayload) }); assert.equal(badOriginImport.status, 403);
 const bundle = await fetch(`${base}/api/plan-format?file=bundle`); assert.equal(bundle.status, 200); assert.equal(bundle.headers.get("content-type"), "application/zip"); const zipped = new Uint8Array(await bundle.arrayBuffer()); assert.deepEqual([...zipped.slice(0, 4)], [80, 75, 3, 4]);
 const validatorFile = await fetch(`${base}/api/plan-format?file=validator`); assert.equal(validatorFile.status, 200); assert.match(await validatorFile.text(), /validate-dev-hub-plan/);
