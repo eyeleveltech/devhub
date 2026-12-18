@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { allDeliverables, allTasks, milestoneDependencies, projectRepositories, taskStateNames, type CodeEvidence, type Member, type Milestone, type Project, type ProjectAction, today } from "./model";
+import { allDeliverables, allTasks, milestoneDependencies, projectRepositories, taskStateNames, type CodeEvidence, type Member, type Milestone, type Project, type ProjectAction, settleAcceptance, today } from "./model";
 import { validateGraph } from "./planning";
 import { committedCapacity, describeHeld, schedulePlan } from "./scheduler";
 import { LEGACY_AVAILABILITY, type Availability } from "./calendar";
@@ -265,6 +265,10 @@ export function applyAction(source: Project, action: ProjectAction, members: Mem
     project.repository = url ? projectRepositories(project).find(r=>r.url===url)??{ url, syncedAt: null, error: null, defaultBranch: null, prs: [] } : null;
     project.repositories=[...(project.repository?[project.repository]:[]),...projectRepositories(source).filter(r=>r.url!==source.repository?.url&&r.url!==url)];
     message = url ? "Repository link updated; refresh to retrieve metadata" : "Repository link removed";
+  }
+  if (project.status === "active" && (action.action === "task" || action.action === "review" && action.decision === "accept")) {
+    const settled = settleAcceptance(plan, task);
+    if (settled.length) message = `${message}; ${settled.join("; ")}`;
   }
   validateGraph(project.plan);
   return { project, message };

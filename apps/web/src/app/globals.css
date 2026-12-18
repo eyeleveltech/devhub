@@ -4172,3 +4172,7 @@ input[type=datetime-local]:focus-within {
 .inline { display: inline !important; }
 .text-title { font-size: var(--text-title) !important; }
 .text-heading { font-size: var(--text-heading) !important; }
+
+/* What accepting a task also completes (task dialog). */
+.completes-list { margin: var(--space-1) 0 var(--space-2); padding-left: 1.1rem; list-style: disc; }
+.completes-list li + li { margin-top: 2px; }

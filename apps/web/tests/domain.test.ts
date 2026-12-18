@@ -142,12 +142,13 @@ test("repository URLs cannot target arbitrary hosts or endpoints", () => {
   for (const url of ["http://127.0.0.1/internal", "https://github.com.evil.test/o/r", "https://github.com/o/r/pulls", "https://user:pass@github.com/o/r"]) assert.throws(() => repositoryUrl(url));
 });
 
-test("changed evidence requires fresh milestone sign-off", () => {
+test("re-reviewing a new evidence version completes the milestone again on its own", () => {
   const p = projectFixture(); p.status = "active"; const milestone = p.plan.milestones[0]; const d = milestone.deliverables[0];
   d.tasks.forEach((t) => { t.status = "done"; }); d.checks.forEach((c) => { c.passed = true; });
   d.acceptedAt = "2030-01-01T00:00:00Z"; d.evidenceUrl = "https://example.com/spec"; d.evidenceRevision = "r1"; milestone.signedOffAt = d.acceptedAt;
   const result = applyAction(p, { action: "review", version: 1, deliverableId: d.id, decision: "accept", checks: d.checks.map((c) => c.id), evidenceUrl: d.evidenceUrl, revision: "r2", notes: "Rechecked the changed version" }, members, []).project;
-  assert.ok(result.plan.milestones[0].deliverables[0].acceptedAt); assert.equal(result.plan.milestones[0].signedOffAt, null);
+  assert.ok(result.plan.milestones[0].deliverables[0].acceptedAt);
+  assert.ok(result.plan.milestones[0].signedOffAt); assert.notEqual(result.plan.milestones[0].signedOffAt, "2030-01-01T00:00:00Z");
 });
 
 test("draft criteria are editable and duplicate checks cannot be committed", () => {
@@ -245,8 +246,9 @@ test("sign-off and invalidation follow platform dependencies instead of display 
   const signed = applyAction(p, { action: "signOff", version: 1, milestoneId: webRelease.id }, members, []).project;
   assert.ok(signed.plan.milestones.find((m) => m.id === webRelease.id)!.signedOffAt);
   const d = mobileQa.deliverables[0];
-  const changed = applyAction(signed, { action: "review", version: 1, deliverableId: d.id, decision: "accept", checks: d.checks.map((c) => c.id), evidenceUrl: d.evidenceUrl, revision: "r2", notes: "Verified updated device build" }, members, []).project;
+  const changed = applyAction(signed, { action: "review", version: 1, deliverableId: d.id, decision: "changes", checks: [], evidenceUrl: "", revision: "", notes: "The device build crashes on launch" }, members, []).project;
   assert.ok(changed.plan.milestones.find((m) => m.id === webRelease.id)!.signedOffAt);
+  assert.equal(changed.plan.milestones.find((m) => m.id === mobileQa.id)!.signedOffAt, null);
   assert.equal(changed.plan.milestones.find((m) => m.phase === "release" && m.platforms?.join() === "ios")!.signedOffAt, null);
   const blocked = structuredClone(p); blocked.plan.milestones.find((m) => m.phase === "release" && m.platforms?.join() === "backend-api")!.signedOffAt = null;
   assert.throws(() => applyAction(blocked, { action: "signOff", version: 1, milestoneId: webRelease.id }, members, []), /dependency milestones/);

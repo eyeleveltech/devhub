@@ -248,3 +248,34 @@ export function taskBadge(plan: Plan, task: Task): { label: string; tone: string
   return { label: taskStateNames[task.status], tone: task.status === "done" ? "success" : task.status === "in_review" ? "info" : task.status === "in_progress" ? "draft" : "neutral" };
 }
 export const taskStateNames = { ready: "Ready", in_progress: "In progress", in_review: "In review", done: "Done" } as const;
+
+/**
+ * One approval. A deliverable whose tasks are all accepted and unblocked is accepted with them, with every
+ * check marked as met, and a milestone completes once its deliverables are accepted and the milestones it
+ * waits on are complete. Returns a short note for each change, for the history line.
+ */
+export function settleAcceptance(plan: Plan, trigger?: Task): string[] {
+  const now = new Date().toISOString(); const notes: string[] = [];
+  for (const m of plan.milestones) for (const d of m.deliverables) {
+    if (d.acceptedAt || !d.tasks.length || d.tasks.some((t) => t.status !== "done" || t.blocker)) continue;
+    const source = trigger && d.tasks.some((t) => t.id === trigger.id) ? trigger : [...d.tasks].reverse().find((t) => t.evidenceUrl || t.codeLink);
+    d.acceptedAt = now; d.checks.forEach((c) => { c.passed = true; });
+    if (source) { d.evidenceUrl = source.evidenceUrl || source.codeLink?.url || d.evidenceUrl; d.evidenceRevision = source.codeLink?.headSha?.slice(0, 12) ?? ""; }
+    d.reviewNotes = "Accepted with its tasks.";
+    notes.push(`deliverable accepted: ${d.title}`);
+  }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const m of plan.milestones) {
+      if (m.signedOffAt || !m.deliverables.length || m.deliverables.some((d) => !d.acceptedAt) || milestoneDependencies(plan, m).some((x) => !x.signedOffAt)) continue;
+      m.signedOffAt = now; notes.push(`milestone complete: ${m.title}`); changed = true;
+    }
+  }
+  return notes;
+}
+/** What accepting this task in review would also complete, as the history would word it. Empty when nothing else completes. */
+export function acceptingCompletes(plan: Plan, taskId: string): string[] {
+  const copy = structuredClone(plan); const task = allTasks(copy).find((t) => t.id === taskId);
+  if (!task || task.status !== "in_review" || task.blocker) return [];
+  task.status = "done"; return settleAcceptance(copy, task);
+}

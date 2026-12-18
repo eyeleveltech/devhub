@@ -21,7 +21,7 @@ For normal use, double-click `START-DEV-HUB.cmd` at the repository root; it buil
 2. Open **Plan project > Upload plan**. Download the planning format, give it to your AI chat (ChatGPT, Claude or similar) and upload the completed `dev-hub-plan.json`. Review the populated details and import as a draft. Alternatively, choose **Enter details manually** to use the existing local planner.
 3. Generate a draft. Without team capacity or a start date the plan remains undated.
 4. Inspect milestones and tasks; adjust estimates, titles and suggested owners. Review assumptions and the forecast. Approve the plan explicitly.
-5. Use **My Work** to start tasks, add evidence and submit for review. Accept tasks, then verify deliverable checks with an evidence URL and version. Sign off milestones once their required dependency milestones are signed off.
+5. Use **My Work** to start tasks, add evidence and submit for review. Accept tasks: accepting the last task of a deliverable accepts the deliverable and counts its checks as met, and a milestone completes when all its deliverables are accepted and the milestones it waits on are complete. Reopening a task undoes both.
 
 ## Selected stack
 
